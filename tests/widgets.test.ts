@@ -1,7 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { parseDoc } from '../src/lib/ingest/parseDocs.js';
+import { renderMarkdown } from '../src/lib/markdown.js';
 import {
+  referenceDefinitions,
   rewriteFallbacks,
   splitWidgetBlocks,
   WidgetBlockError,
@@ -265,6 +268,30 @@ describe('splitWidgetBlocks', () => {
     ).toBe(rewritten);
   });
 
+  it('keeps link reference definitions, which the lexer drops from its tokens', () => {
+    const withRefs = `See [the spec][spec].\n\n[spec]: https://example.com/spec\n\n${page}`;
+
+    expect(
+      splitWidgetBlocks(withRefs, 'page.md')
+        .map((s) => (s.kind === 'markdown' ? s.markdown : ''))
+        .join(''),
+    ).toContain('[spec]: https://example.com/spec');
+    expect(rewriteFallbacks(withRefs, 'page.md', () => 'old walkthrough')).toBe(
+      withRefs,
+    );
+    expect(referenceDefinitions(withRefs)).toBe(
+      '[spec]: <https://example.com/spec>',
+    );
+  });
+
+  it('returns a page with no widgets untouched, line endings included', () => {
+    const crlf = '# Title\r\n\r\nBody.\r\n';
+
+    expect(splitWidgetBlocks(crlf, 'page.md')).toEqual([
+      { kind: 'markdown', markdown: crlf },
+    ]);
+  });
+
   it('rejects nested, stray and unclosed markers', () => {
     expect(() =>
       splitWidgetBlocks('<!-- widget: a -->\n\n<!-- widget: b -->\n', 'p.md'),
@@ -297,6 +324,25 @@ describe('in-repo content', () => {
       ).not.toThrow();
     },
   );
+});
+
+describe('rendered headings', () => {
+  it('carry the ids the table of contents links to', () => {
+    const doc = parseDoc(
+      '# Page\n\n## 🚀 The `HTTP` Byte-Range Architecture\n\n### Step *one*\n',
+      'page.md',
+      'p',
+    );
+    const html = renderMarkdown(doc.rawMarkdown);
+
+    expect(doc.headings.map((h) => h.id)).toEqual([
+      '-the-http-byte-range-architecture',
+      'step-one',
+    ]);
+    doc.headings.forEach((h) => {
+      expect(html).toContain(`id="${h.id}"`);
+    });
+  });
 });
 
 describe('loadPageWidgets', () => {

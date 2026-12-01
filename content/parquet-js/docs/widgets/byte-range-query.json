@@ -22,7 +22,7 @@
           "slot": "reply",
           "variants": {
             "footer": "File footer & column metadata",
-            "stats": "No request: parse the schema and zone-map statistics",
+            "stats": "Parse the schema and zone-map statistics",
             "column": "Column 'totalAmount' data page"
           }
         }
@@ -47,7 +47,7 @@
     },
     {
       "label": "Page index / zone-map check",
-      "caption": "Min/max statistics for each row group rule out the ones that cannot match, without another request.",
+      "caption": "Inspect the min/max statistics for each row group to eliminate the ones that cannot match.",
       "set": { "reply": "stats" },
       "focus": ["reply"],
       "diagram": { "footer": "done", "zonemap": "active" }

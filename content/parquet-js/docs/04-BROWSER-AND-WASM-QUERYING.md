@@ -26,12 +26,12 @@ Range: bytes=-4096
 
 Footer: active · Zone-map check: idle · Column chunks: idle
 
-**Step 2 of 3: Page index / zone-map check.** Min/max statistics for each row group rule out the ones that cannot match, without another request.
+**Step 2 of 3: Page index / zone-map check.** Inspect the min/max statistics for each row group to eliminate the ones that cannot match.
 
 ```http
 GET /orders.parquet
 Range: bytes=-4096
-→ No request: parse the schema and zone-map statistics
+→ Parse the schema and zone-map statistics
 ```
 
 Footer: done · Zone-map check: active · Column chunks: idle

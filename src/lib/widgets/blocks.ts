@@ -41,25 +41,51 @@ export function openMarker(id: string): string {
 export const CLOSE_MARKER = '<!-- /widget -->';
 
 interface Marker {
-  /** Index of the marker in the page's block tokens. */
-  index: number;
+  /** Offsets of the marker in the source text. */
+  start: number;
+  end: number;
+  raw: string;
   /** Set on an opening marker. */
   id?: string;
 }
 
+/**
+ * Finds widget markers on the lexer's block tokens, then cuts the page's own
+ * text at them. The text is never rebuilt from tokens: the lexer drops link
+ * reference definitions, so a rebuild would lose them.
+ */
 export function splitWidgetBlocks(
   markdown: string,
   source: string,
 ): PageSegment[] {
-  const tokens = new Lexer({ gfm: true }).lex(markdown);
-  const markers = tokens.flatMap((token, index): Marker[] => {
-    const text = token.type === 'html' ? token.raw.trim() : '';
-    const opened = OPEN.exec(text);
-    if (opened) {
-      return [{ index, id: opened[1] }];
+  // The lexer normalises line endings; cut the same text it read.
+  const text = markdown.replace(/\r\n?/g, '\n');
+  const tokens = new Lexer({ gfm: true }).lex(text);
+  const markers: Marker[] = [];
+  tokens.reduce((cursor, token) => {
+    const start = text.indexOf(token.raw, cursor);
+    if (start === -1) {
+      throw new WidgetBlockError(
+        source,
+        'could not place a Markdown block in the page; this is a bug in the widget splitter',
+      );
     }
-    return CLOSE.test(text) ? [{ index }] : [];
-  });
+    const body = token.type === 'html' ? token.raw.trim() : '';
+    const opened = OPEN.exec(body);
+    if (opened || CLOSE.test(body)) {
+      markers.push({
+        start,
+        end: start + token.raw.length,
+        raw: token.raw,
+        ...(opened ? { id: opened[1] } : {}),
+      });
+    }
+    return start + token.raw.length;
+  }, 0);
+
+  if (markers.length === 0) {
+    return [{ kind: 'markdown', markdown }];
+  }
 
   // Markers must alternate open, close, open, close...
   markers.forEach((marker, i) => {
@@ -84,40 +110,49 @@ export function splitWidgetBlocks(
     );
   }
 
-  const raw = (from: number, to: number) =>
-    tokens
-      .slice(from, to)
-      .map((t) => t.raw)
-      .join('');
-  const text = (from: number, to: number): PageSegment[] =>
-    from < to ? [{ kind: 'markdown', markdown: raw(from, to) }] : [];
-
+  const between = (from: number, to: number): PageSegment[] =>
+    from < to ? [{ kind: 'markdown', markdown: text.slice(from, to) }] : [];
   const pairs = markers.flatMap((open, i) =>
     i % 2 === 0 ? [{ open, close: markers[i + 1] }] : [],
   );
   return [
     ...pairs.flatMap(({ open, close }, i): PageSegment[] => [
-      ...text(i === 0 ? 0 : pairs[i - 1].close.index + 1, open.index),
+      ...between(i === 0 ? 0 : pairs[i - 1].close.end, open.start),
       {
         kind: 'widget',
         id: open.id as string,
-        fallback: raw(open.index + 1, close.index).trim(),
-        openRaw: tokens[open.index].raw,
-        closeRaw: tokens[close.index].raw,
+        fallback: text.slice(open.end, close.start).trim(),
+        openRaw: open.raw,
+        closeRaw: close.raw,
       },
     ]),
-    ...text(
-      pairs.length === 0 ? 0 : pairs[pairs.length - 1].close.index + 1,
-      tokens.length,
-    ),
+    ...between(pairs[pairs.length - 1].close.end, text.length),
   ];
+}
+
+/**
+ * The page's link reference definitions (`[name]: url`), one per line. Each
+ * segment renders on its own, so a reference used in one segment and defined
+ * in another resolves only if the definitions travel with every segment.
+ */
+export function referenceDefinitions(markdown: string): string {
+  const { links } = new Lexer({ gfm: true }).lex(markdown);
+  return Object.entries(links)
+    .map(
+      ([name, { href, title }]) =>
+        `[${name}]: <${href}>${title ? ` ${JSON.stringify(title)}` : ''}`,
+    )
+    .join('\n');
 }
 
 export function widgetIds(segments: PageSegment[]): string[] {
   return segments.flatMap((s) => (s.kind === 'widget' ? [s.id] : []));
 }
 
-/** Rewrites every widget block's walkthrough, leaving the rest of the page byte for byte. */
+/**
+ * Rewrites every widget block's walkthrough and leaves the rest of the page
+ * byte for byte, apart from CRLF line endings, which become LF.
+ */
 export function rewriteFallbacks(
   markdown: string,
   source: string,
