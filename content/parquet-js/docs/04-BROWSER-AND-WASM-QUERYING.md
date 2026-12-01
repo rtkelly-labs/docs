@@ -12,6 +12,42 @@ Because Parquet stores column chunks and metadata footers contiguously, WebAssem
 2. **Page Index / Zone-Map Check**: The engine inspects min/max statistics for row groups to eliminate non-matching data.
 3. **Targeted Column Chunks**: Only the byte ranges of projected and filtered columns are requested via HTTP `Range: bytes=start-end`.
 
+<!-- widget: byte-range-query -->
+
+**Querying a remote Parquet file with byte ranges**
+
+**Step 1 of 3: Footer range request.** Ask for the final few kilobytes, which hold the FileMetaData footer and schema.
+
+```http
+GET /orders.parquet
+Range: bytes=-4096
+→ File footer & column metadata
+```
+
+Footer: active · Zone-map check: idle · Column chunks: idle
+
+**Step 2 of 3: Page index / zone-map check.** Min/max statistics for each row group rule out the ones that cannot match, without another request.
+
+```http
+GET /orders.parquet
+Range: bytes=-4096
+→ No request: parse the schema and zone-map statistics
+```
+
+Footer: done · Zone-map check: active · Column chunks: idle
+
+**Step 3 of 3: Targeted column chunks.** Request only the byte ranges of the projected and filtered columns.
+
+```http
+GET /orders.parquet
+Range: bytes=12000-18400
+→ Column 'totalAmount' data page
+```
+
+Footer: done · Zone-map check: done · Column chunks: active
+
+<!-- /widget -->
+
 ```mermaid
 sequenceDiagram
     participant Browser as Browser / DuckDB-Wasm

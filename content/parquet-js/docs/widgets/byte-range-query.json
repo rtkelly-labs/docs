@@ -1,0 +1,62 @@
+{
+  "id": "byte-range-query",
+  "title": "Querying a remote Parquet file with byte ranges",
+  "language": "http",
+  "code": [
+    { "id": "request", "parts": ["GET /orders.parquet"] },
+    {
+      "id": "range",
+      "parts": [
+        "Range: bytes=",
+        {
+          "slot": "range",
+          "variants": { "footer": "-4096", "column": "12000-18400" }
+        }
+      ]
+    },
+    {
+      "id": "reply",
+      "parts": [
+        "→ ",
+        {
+          "slot": "reply",
+          "variants": {
+            "footer": "File footer & column metadata",
+            "stats": "No request: parse the schema and zone-map statistics",
+            "column": "Column 'totalAmount' data page"
+          }
+        }
+      ]
+    }
+  ],
+  "base": { "range": "footer", "reply": "footer" },
+  "diagram": {
+    "component": "lanes",
+    "nodes": [
+      { "id": "footer", "label": "Footer" },
+      { "id": "zonemap", "label": "Zone-map check" },
+      { "id": "chunks", "label": "Column chunks" }
+    ],
+    "base": { "footer": "idle", "zonemap": "idle", "chunks": "idle" }
+  },
+  "steps": [
+    {
+      "label": "Footer range request",
+      "caption": "Ask for the final few kilobytes, which hold the FileMetaData footer and schema.",
+      "diagram": { "footer": "active" }
+    },
+    {
+      "label": "Page index / zone-map check",
+      "caption": "Min/max statistics for each row group rule out the ones that cannot match, without another request.",
+      "set": { "reply": "stats" },
+      "focus": ["reply"],
+      "diagram": { "footer": "done", "zonemap": "active" }
+    },
+    {
+      "label": "Targeted column chunks",
+      "caption": "Request only the byte ranges of the projected and filtered columns.",
+      "set": { "range": "column", "reply": "column" },
+      "diagram": { "zonemap": "done", "chunks": "active" }
+    }
+  ]
+}
