@@ -4,6 +4,8 @@ export interface HeadingItem {
   level: number;
 }
 
+import type { WidgetSpec } from '../widgets/spec';
+
 export interface ParsedDoc {
   slug: string;
   projectId: string;
@@ -17,10 +19,21 @@ export interface ParsedDoc {
   headings: HeadingItem[];
   rawMarkdown: string;
   readingMinutes: number;
+  /** Specs for the page's widget blocks, keyed by id. Filled in by ingest. */
+  widgets?: Record<string, WidgetSpec>;
 }
 
-function slugify(text: string): string {
-  return text
+/** Heading text as the table of contents shows it. */
+export function headingText(raw: string): string {
+  return raw.replace(/[#*_`[\]]/g, '').trim();
+}
+
+/**
+ * The anchor id for a heading. The table of contents links to it and the
+ * renderer stamps it on the heading, so both must come from here.
+ */
+export function headingId(raw: string): string {
+  return headingText(raw)
     .toLowerCase()
     .replace(/[^\w\s-]/g, '')
     .replace(/\s+/g, '-');
@@ -50,9 +63,11 @@ export function parseDoc(
     const headingMatch = line.match(/^(#{2,3})\s+(.+)$/);
     if (headingMatch) {
       const level = headingMatch[1].length;
-      const text = headingMatch[2].replace(/[#*_`[\]]/g, '').trim();
-      const id = slugify(text);
-      headings.push({ id, text, level });
+      headings.push({
+        id: headingId(headingMatch[2]),
+        text: headingText(headingMatch[2]),
+        level,
+      });
     }
   }
 

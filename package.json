@@ -17,7 +17,8 @@
     "lint": "biome check .",
     "format": "biome format --write .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "widgets": "tsx scripts/widgets.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.8",

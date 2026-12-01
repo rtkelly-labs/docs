@@ -15,6 +15,7 @@ import {
   parseLedger,
 } from '../src/lib/ingest/parseLedger.js';
 import { compareSemverDesc, isPrerelease } from '../src/lib/semver.js';
+import { loadPageWidgets } from '../src/lib/widgets/load.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -140,7 +141,7 @@ async function ingestProject(
 
   // 1. Ingest Docs
   const docsSourceDir = path.join(projectSourcePath, project.docsDir);
-  const docCatalog: Omit<ParsedDoc, 'rawMarkdown'>[] = [];
+  const docCatalog: Omit<ParsedDoc, 'rawMarkdown' | 'widgets'>[] = [];
   let docCount = 0;
 
   if (fs.existsSync(docsSourceDir)) {
@@ -150,7 +151,11 @@ async function ingestProject(
     for (const file of files) {
       const filePath = path.join(docsSourceDir, file);
       const raw = fs.readFileSync(filePath, 'utf-8');
-      const parsed = parseDoc(raw, file, project.id);
+      const widgets = loadPageWidgets(raw, filePath, docsSourceDir);
+      const parsed: ParsedDoc = {
+        ...parseDoc(raw, file, project.id),
+        ...(Object.keys(widgets).length > 0 ? { widgets } : {}),
+      };
 
       // Save individual doc
       fs.writeFileSync(
@@ -159,7 +164,7 @@ async function ingestProject(
       );
 
       // Append to catalog without the heavy markdown body
-      const { rawMarkdown, ...summary } = parsed;
+      const { rawMarkdown, widgets: _widgets, ...summary } = parsed;
       docCatalog.push(summary);
       docCount++;
     }

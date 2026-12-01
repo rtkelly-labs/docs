@@ -1,32 +1,50 @@
-import { marked } from 'marked';
+import { renderMarkdown } from '@/lib/markdown';
+import { referenceDefinitions, splitWidgetBlocks } from '@/lib/widgets/blocks';
+import type { WidgetSpec } from '@/lib/widgets/spec';
+import { WidgetPlayer } from './widgets/WidgetPlayer';
 
 interface MarkdownContentProps {
   content: string;
+  /** Specs for the page's widget blocks; a block without one shows its walkthrough. */
+  widgets?: Record<string, WidgetSpec>;
 }
 
-export function MarkdownContent({ content }: MarkdownContentProps) {
-  // Pre-process GitHub alerts: > [!NOTE], > [!TIP], > [!IMPORTANT], > [!WARNING], > [!CAUTION]
-  const preprocessed = content.replace(
-    /^>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*([\s\S]*?)(?=(?:\n[^\n>]|\n*$))/gm,
-    (_match, alertType, alertBody) => {
-      const type = alertType.toLowerCase();
-      return `<div class="docs-callout docs-callout-${type} border-l-4 p-4 my-4 bg-[var(--ds-surface-subtle)] border-[var(--ds-border-strong)]">
-  <div class="font-mono text-xs font-bold uppercase mb-1 tracking-wider">[ ${alertType} ]</div>
-  <div class="text-sm">${alertBody.replace(/^>\s*/gm, '')}</div>
-</div>`;
-    },
-  );
+export function MarkdownContent({
+  content,
+  widgets = {},
+}: MarkdownContentProps) {
+  const segments = splitWidgetBlocks(content, 'page');
+  if (segments.length === 1 && segments[0].kind === 'markdown') {
+    return (
+      <div
+        className="prose-ladder space-y-4"
+        dangerouslySetInnerHTML={{ __html: renderMarkdown(content) }}
+      />
+    );
+  }
 
-  const html = marked.parse(preprocessed, {
-    gfm: true,
-    breaks: false,
-    async: false,
-  }) as string;
-
+  // Each segment renders alone; carry the page's link definitions into each.
+  const definitions = referenceDefinitions(content);
   return (
-    <div
-      className="prose-ladder space-y-4"
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
+    <div className="prose-ladder space-y-4">
+      {segments.map((segment, i) => {
+        const spec =
+          segment.kind === 'widget' ? widgets[segment.id] : undefined;
+        if (spec) {
+          return <WidgetPlayer key={`widget-${spec.id}`} spec={spec} />;
+        }
+        const markdown =
+          segment.kind === 'widget' ? segment.fallback : segment.markdown;
+        return (
+          <div
+            key={i}
+            className="space-y-4"
+            dangerouslySetInnerHTML={{
+              __html: renderMarkdown(`${markdown}\n\n${definitions}\n`),
+            }}
+          />
+        );
+      })}
+    </div>
   );
 }

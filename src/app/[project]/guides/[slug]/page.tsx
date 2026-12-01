@@ -10,6 +10,7 @@ import { notFound } from 'next/navigation';
 import { DocsViewShell } from '@/components/DocsViewShell';
 import { MarkdownContent } from '@/components/MarkdownContent';
 import { getProject, PROJECTS } from '@/config/projects';
+import type { WidgetSpec } from '@/lib/widgets/spec';
 
 interface DocData {
   slug: string;
@@ -24,6 +25,7 @@ interface DocData {
   headings: { id: string; text: string; level: number }[];
   rawMarkdown: string;
   readingMinutes: number;
+  widgets?: Record<string, WidgetSpec>;
 }
 
 export function generateStaticParams() {
@@ -229,7 +231,7 @@ export default async function GuideDocPage({ params }: PageProps) {
         </div>
       </div>
 
-      <MarkdownContent content={doc.rawMarkdown} />
+      <MarkdownContent content={doc.rawMarkdown} widgets={doc.widgets} />
     </DocsViewShell>
   );
 }

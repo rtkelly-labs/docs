@@ -1,0 +1,60 @@
+{
+  "id": "railway-vs-validation",
+  "title": "Stop at the first failure, or collect them all",
+  "language": "csharp",
+  "code": [
+    { "id": "validate", "parts": ["var order = Validate(request);"] },
+    {
+      "id": "chain",
+      "parts": [
+        "var result = order.",
+        {
+          "slot": "combinator",
+          "variants": { "bind": "Bind", "apply": "Apply" }
+        },
+        "(FindOrder)"
+      ]
+    },
+    { "id": "charge", "optional": true, "parts": ["    .Bind(ChargeCard)"] },
+    { "id": "save", "parts": ["    .Map(Save);"] }
+  ],
+  "base": { "combinator": "bind", "charge": "hidden" },
+  "diagram": {
+    "component": "lanes",
+    "nodes": [
+      { "id": "validate", "label": "Validate" },
+      { "id": "find", "label": "FindOrder" },
+      { "id": "charge", "label": "ChargeCard" },
+      { "id": "save", "label": "Save" }
+    ],
+    "base": {
+      "validate": "idle",
+      "find": "idle",
+      "charge": "idle",
+      "save": "idle"
+    }
+  },
+  "steps": [
+    {
+      "label": "Validate the request",
+      "caption": "Every pipeline starts from a Result.",
+      "focus": ["validate"],
+      "diagram": { "validate": "active" }
+    },
+    {
+      "label": "Charge the card",
+      "set": { "charge": "shown" },
+      "focus": ["charge"],
+      "diagram": { "validate": "done", "find": "done", "charge": "failed" }
+    },
+    {
+      "label": "Bind stops at the first failure",
+      "diagram": { "save": "skipped" }
+    },
+    {
+      "label": "Apply collects every failure",
+      "set": { "combinator": "apply" },
+      "focus": ["chain"]
+    }
+  ]
+}
