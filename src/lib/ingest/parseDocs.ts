@@ -1,3 +1,7 @@
+import matter from 'gray-matter';
+import type { DocCategory } from '../../config/projects.js';
+import { slugify } from '../markdown/slug.js';
+
 export interface HeadingItem {
   id: string;
   text: string;
@@ -8,34 +12,37 @@ export interface ParsedDoc {
   slug: string;
   projectId: string;
   title: string;
-  category:
-    | 'Guides'
-    | 'Reference'
-    | 'Internals & Engineering Spikes'
-    | 'General';
+  category: DocCategory;
   order: number;
   headings: HeadingItem[];
   rawMarkdown: string;
   readingMinutes: number;
 }
 
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^\w\s-]/g, '')
-    .replace(/\s+/g, '-');
+const TIER_ALIASES: Record<string, DocCategory> = {
+  guide: 'Guides',
+  guides: 'Guides',
+  reference: 'Reference',
+  internals: 'Internals & Engineering Spikes',
+  'internals & engineering spikes': 'Internals & Engineering Spikes',
+  general: 'General',
+};
+
+export function normalizeTier(value: unknown): DocCategory | undefined {
+  return typeof value === 'string'
+    ? TIER_ALIASES[value.trim().toLowerCase()]
+    : undefined;
 }
 
 export function parseDoc(
   content: string,
   fileName: string,
   projectId: string,
-  tierMap?: Record<
-    string,
-    'Guides' | 'Reference' | 'Internals & Engineering Spikes'
-  >,
+  tierMap?: Record<string, DocCategory>,
 ): ParsedDoc {
   const baseSlug = fileName.replace(/\.md$/, '');
+  const { data: frontmatter, content: body } = matter(content);
+  content = body;
   const lines = content.split(/\r?\n/);
 
   let title = baseSlug;
@@ -67,14 +74,19 @@ export function parseDoc(
       `[$1](/${projectId}/architecture)`,
     )
     .replace(
-      /\[([^\]]+)\]\(\.\/([0-9A-Za-z_-]+)\.md\)/g,
-      `[$1](/${projectId}/guides/$2)`,
+      /\[([^\]]+)\]\(\.\/([0-9A-Za-z_-]+)\.md(#[\w-]+)?\)/g,
+      `[$1](/${projectId}/guides/$2/$3)`,
     );
 
   let category: ParsedDoc['category'] = 'General';
-  if (tierMap?.[fileName]) {
-    category = tierMap[fileName];
-  } else {
+  const numberKey = baseSlug.match(/^(\d+)-/)?.[1];
+  const mappedTier =
+    normalizeTier(frontmatter.tier) ??
+    tierMap?.[fileName] ??
+    (numberKey ? tierMap?.[numberKey] : undefined);
+  if (mappedTier) {
+    category = mappedTier;
+  } else if (!tierMap) {
     // Default tier heuristics based on doc prefixes in Parquet.SG
     const num = parseInt(baseSlug.split('-')[0], 10);
     if (!Number.isNaN(num)) {

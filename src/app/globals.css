@@ -10,6 +10,12 @@
 @import "@rtkelly13/design-system/prose.css";
 @import "@rtkelly13/design-system/styles.css";
 
+/* Docs prose: the design system's <Prose> composes the typography plugin's
+ * `prose` with its house deltas. Tailwind skips node_modules when detecting
+ * classes, so point it at the design system's build for those utilities. */
+@plugin "@tailwindcss/typography";
+@source "../../node_modules/@rtkelly13/design-system/dist";
+
 :root {
   --font-inter: "Inter Variable", Inter, sans-serif;
   --font-space-grotesk: "Space Grotesk Variable", "Space Grotesk", sans-serif;
@@ -36,4 +42,122 @@ body {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--ds-text-muted);
+}
+
+/* Highlighting colours (see src/lib/markdown/highlight.ts), from the theme's
+ * tokens so they follow the theme ladder. */
+:root {
+  --hl-fg: var(--ds-text-primary);
+  --hl-comment: var(--ds-text-muted);
+  --hl-mark: var(--ds-intent-warning);
+  --hl-string: var(--ds-intent-success);
+  --hl-constant: var(--ds-accent-tertiary);
+  --hl-keyword: var(--ds-accent-secondary);
+  --hl-arrow: var(--ds-accent-primary);
+  --hl-function: var(--ds-intent-info);
+  --hl-type: var(--ds-accent-tertiary);
+  --hl-param: var(--ds-text-secondary);
+  --hl-invalid: var(--ds-intent-danger);
+  --hl-punct: var(--ds-text-secondary);
+}
+
+/* Output (`text`) blocks: attached under the block that produced them, muted,
+ * and wrapped rather than hiding the end of a long message. */
+.pm-output {
+  border-top: 1px dashed var(--ds-border-default);
+  background-color: var(--ds-surface-subtle);
+}
+.pm-output-standalone {
+  margin: 1.5rem 0;
+  border: 1px dashed var(--ds-border-default);
+}
+.pm-output-standalone > .pm-output {
+  border-top: 0;
+}
+.pm-output pre {
+  margin: 0;
+  padding: 0.6rem 1rem;
+  background: transparent;
+  color: var(--ds-text-muted);
+  font-family: var(--ds-font-mono);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+.pm-output pre,
+.pm-output pre code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pm-output pre::before {
+  content: "output";
+  display: block;
+  margin-bottom: 0.2rem;
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+/* Verified code blocks (Proofmark docs convention): the fence info string
+ * renders as a badge in the block's bar, never as raw text. Styled here only
+ * until the design system has a code-block status badge. */
+.pm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid currentColor;
+  font-family: var(--ds-font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.pm-badge-pass {
+  color: var(--ds-intent-success);
+}
+.pm-badge-fail {
+  color: var(--ds-intent-warning);
+}
+.pm-badge-refuse {
+  color: var(--ds-intent-danger);
+}
+.pm-badge-excerpt {
+  color: var(--ds-text-secondary);
+  white-space: normal;
+}
+a.pm-badge-excerpt:hover {
+  color: var(--ds-text-primary);
+}
+.pm-badge-unknown {
+  color: var(--ds-text-muted);
+}
+.pm-output pre code {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: inherit;
+  color: inherit;
+}
+
+/* In-page anchors land below the sticky header, and the row or heading a
+ * link landed on is marked. */
+.docs-prose :where(h1, h2, h3, h4, tr[id]) {
+  scroll-margin-top: 5rem;
+}
+.pm-code-row:target > td {
+  background-color: color-mix(
+    in srgb,
+    var(--ds-intent-danger) 14%,
+    transparent
+  );
+}
+a.pm-code {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+a.pm-code:hover {
+  background-color: var(--ds-intent-danger);
+  color: var(--ds-surface-base);
 }

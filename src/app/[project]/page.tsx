@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { Badge } from '@rtkelly13/design-system';
 import {
   ArrowRight,
   BookOpen,
@@ -10,8 +9,9 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { Badge } from '@/components/ClientDesignSystem';
 import { PortalHeader } from '@/components/PortalHeader';
-import { getProject, PROJECTS } from '@/config/projects';
+import { formatVersion, getProject, PROJECTS } from '@/config/projects';
 
 export function generateStaticParams() {
   return PROJECTS.map((p) => ({
@@ -89,7 +89,7 @@ export default async function ProjectOverviewPage({ params }: PageProps) {
             >
               {project.language}
             </Badge>
-            <Badge accent="quiet">v{project.version}</Badge>
+            <Badge accent="quiet">{formatVersion(project.version)}</Badge>
             {project.badge && <Badge accent="secondary">{project.badge}</Badge>}
           </div>
 
