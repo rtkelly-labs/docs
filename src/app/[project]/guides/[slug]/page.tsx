@@ -96,54 +96,32 @@ export default async function GuideDocPage({ params }: PageProps) {
   );
 
   // Build Sidebar Nav Tree
-  const guides = catalog.filter((d) => d.category === 'Guides');
-  const reference = catalog.filter((d) => d.category === 'Reference');
-  const internals = catalog.filter(
-    (d) => d.category === 'Internals & Engineering Spikes',
-  );
-  const general = catalog.filter((d) => d.category === 'General');
+  const toItem = (d: { title: string; slug: string }) => ({
+    label: d.title,
+    href: `/${project.id}/guides/${d.slug}`,
+  });
+  const overview = project.overviewDocs ?? [];
+  const inGroup = (category: DocData['category']) =>
+    catalog.filter(
+      (d) => d.category === category && !overview.includes(d.slug),
+    );
+  const groups: { label: string; docs: typeof catalog }[] = [
+    {
+      label: 'Overview',
+      docs: catalog.filter((d) => overview.includes(d.slug)),
+    },
+    { label: 'Guides', docs: inGroup('Guides') },
+    { label: 'Reference', docs: inGroup('Reference') },
+    {
+      label: project.overviewDocs ? 'Internals' : 'Internals & Spikes',
+      docs: inGroup('Internals & Engineering Spikes'),
+    },
+    { label: 'General', docs: inGroup('General') },
+  ];
 
-  const navTree: DocsNavNode[] = [];
-
-  if (guides.length > 0) {
-    navTree.push({
-      label: 'Guides',
-      items: guides.map((d) => ({
-        label: d.title,
-        href: `/${project.id}/guides/${d.slug}`,
-      })),
-    });
-  }
-
-  if (reference.length > 0) {
-    navTree.push({
-      label: 'Reference',
-      items: reference.map((d) => ({
-        label: d.title,
-        href: `/${project.id}/guides/${d.slug}`,
-      })),
-    });
-  }
-
-  if (internals.length > 0) {
-    navTree.push({
-      label: 'Internals & Spikes',
-      items: internals.map((d) => ({
-        label: d.title,
-        href: `/${project.id}/guides/${d.slug}`,
-      })),
-    });
-  }
-
-  if (general.length > 0) {
-    navTree.push({
-      label: 'General',
-      items: general.map((d) => ({
-        label: d.title,
-        href: `/${project.id}/guides/${d.slug}`,
-      })),
-    });
-  }
+  const navTree: DocsNavNode[] = groups
+    .filter((g) => g.docs.length > 0)
+    .map((g) => ({ label: g.label, items: g.docs.map(toItem) }));
 
   // Cross-cutting sections in the sidebar
   if (project.features.apiGrid) {
@@ -244,6 +222,7 @@ export default async function GuideDocPage({ params }: PageProps) {
           projectId: project.id,
           githubUrl: project.githubUrl,
           sourceRef: manifest.sourceRef ?? project.sourceRef,
+          errorsDoc: project.errorsDoc,
         }}
       />
     </DocsViewShell>

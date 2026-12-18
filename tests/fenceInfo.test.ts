@@ -84,3 +84,30 @@ describe('text output blocks', () => {
     expect(html).toContain('pm-output');
   });
 });
+
+describe('anchors', () => {
+  const ctx = { projectId: 'proofmark', errorsDoc: '12-errors' };
+
+  it('gives headings ids matching the ingest TOC', () => {
+    expect(
+      renderMarkdown("## Members a claim can't document\n", ctx),
+    ).toContain('<h2 id="members-a-claim-cant-document">');
+  });
+
+  it('anchors error-code rows once each', () => {
+    const html = renderMarkdown(
+      '| Code | Message |\n|---|---|\n| PM0527 | a |\n| PM0527 | b |\n| other | c |\n',
+      ctx,
+    );
+    expect(html.match(/id="pm0527"/g)).toHaveLength(1);
+  });
+
+  it('links refusal codes to their rows', () => {
+    const html = renderMarkdown(
+      '```claims refuses PM0520 PM0533\nx\n```\n',
+      ctx,
+    );
+    expect(html).toContain('href="/proofmark/guides/12-errors/#pm0520"');
+    expect(html).toContain('href="/proofmark/guides/12-errors/#pm0533"');
+  });
+});

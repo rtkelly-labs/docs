@@ -77,6 +77,14 @@ export interface ProjectConfig {
    * with the highlighter under `lang`.
    */
   grammars?: { lang: string; file: string }[];
+  /** Doc slug whose table rows are error codes, anchored as `#pmNNNN`. */
+  errorsDoc?: string;
+  /**
+   * Group the docs sidebar by reading level (Overview / Guides / Reference /
+   * Internals) instead of tier: these slugs form the Overview group. A doc's
+   * tier (`category`) is unchanged.
+   */
+  overviewDocs?: string[];
   docsDir: string;
   apiBaselinesDir?: string;
   ledgerFile?: string;
@@ -190,6 +198,8 @@ export const PROJECTS: ProjectConfig[] = [
       },
     ],
     docsDir: 'docs',
+    errorsDoc: '12-errors',
+    overviewDocs: ['01-overview'],
     tierMap: {
       '01': 'Guides',
       '02': 'Guides',

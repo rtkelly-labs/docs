@@ -7,8 +7,8 @@
     "order": 1,
     "headings": [
       {
-        "id": "at-a-glance",
-        "text": "At a glance",
+        "id": "layers",
+        "text": "Layers",
         "level": 2
       },
       {
@@ -17,17 +17,22 @@
         "level": 2
       },
       {
-        "id": "pages",
-        "text": "Pages",
+        "id": "who-it-is-for",
+        "text": "Who it is for",
         "level": 2
       },
       {
-        "id": "the-library",
-        "text": "The library",
+        "id": "at-a-glance",
+        "text": "At a glance",
+        "level": 2
+      },
+      {
+        "id": "pages",
+        "text": "Pages",
         "level": 2
       }
     ],
-    "readingMinutes": 3
+    "readingMinutes": 4
   },
   {
     "slug": "02-getting-started",
@@ -357,8 +362,18 @@
     "order": 11,
     "headings": [
       {
-        "id": "operators-macros-and-named-arguments",
-        "text": "Operators, macros and named arguments",
+        "id": "operators-and-built-ins",
+        "text": "Operators and built-ins",
+        "level": 2
+      },
+      {
+        "id": "macros",
+        "text": "Macros",
+        "level": 2
+      },
+      {
+        "id": "named-arguments-and-lambdas",
+        "text": "Named arguments and lambdas",
         "level": 2
       },
       {
@@ -367,7 +382,7 @@
         "level": 2
       }
     ],
-    "readingMinutes": 2
+    "readingMinutes": 3
   },
   {
     "slug": "12-errors",
@@ -433,6 +448,26 @@
       }
     ],
     "readingMinutes": 18
+  },
+  {
+    "slug": "13-hosts",
+    "projectId": "proofmark",
+    "title": "Hosts",
+    "category": "Internals & Engineering Spikes",
+    "order": 13,
+    "headings": [
+      {
+        "id": "a-host",
+        "text": "A host",
+        "level": 2
+      },
+      {
+        "id": "a-host-that-misbehaves",
+        "text": "A host that misbehaves",
+        "level": 2
+      }
+    ],
+    "readingMinutes": 3
   },
   {
     "slug": "16-security",

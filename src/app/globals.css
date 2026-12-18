@@ -44,12 +44,6 @@ body {
   background: var(--ds-text-muted);
 }
 
-/* Verified code blocks (Proofmark docs convention): the fence info string
- * renders as a badge in the block's bar, never as raw text. */
-.pm-block .docs-codeblock-bar {
-  font-family: var(--ds-font-mono);
-  font-size: 0.75rem;
-}
 /* Highlighting colours (see src/lib/markdown/highlight.ts), from the theme's
  * tokens so they follow the theme ladder. */
 :root {
@@ -66,6 +60,7 @@ body {
   --hl-invalid: var(--ds-intent-danger);
   --hl-punct: var(--ds-text-secondary);
 }
+
 /* Output (`text`) blocks: attached under the block that produced them, muted,
  * and wrapped rather than hiding the end of a long message. */
 .pm-output {
@@ -102,6 +97,9 @@ body {
   text-transform: uppercase;
   opacity: 0.7;
 }
+/* Verified code blocks (Proofmark docs convention): the fence info string
+ * renders as a badge in the block's bar, never as raw text. Styled here only
+ * until the design system has a code-block status badge. */
 .pm-badge {
   display: inline-flex;
   align-items: center;
@@ -134,54 +132,32 @@ a.pm-badge-excerpt:hover {
 .pm-badge-unknown {
   color: var(--ds-text-muted);
 }
-.pm-badge a {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-/* Every cell is ruled, so the plugin's flush first/last column reads as a
- * cramped edge: pad every cell evenly. */
-.prose-ladder :where(th, td) {
-  padding-inline: 0.6rem;
-}
-
-/* Code stays unwrapped; long lines scroll, with a scrollbar that is always
- * visible so a cut-off line reads as "more to the right". */
-.pm-block {
-  max-width: 100%;
-  min-width: 0;
-}
-.pm-block .docs-codeblock-body pre {
-  max-width: 100%;
-  overflow-x: scroll;
-  scrollbar-width: thin;
-  scrollbar-color: var(--ds-text-muted) transparent;
-  /* Scroll shadows: an edge glows on the side that has more code, and the
-   * covers (attached to the content) hide it once scrolled to that end. */
-  --pm-shadow: color-mix(in srgb, var(--ds-text-muted) 55%, transparent);
-  background-image:
-    linear-gradient(to right, var(--ds-surface-base), var(--ds-surface-base)),
-    linear-gradient(to right, var(--ds-surface-base), var(--ds-surface-base)),
-    linear-gradient(to right, var(--pm-shadow), transparent),
-    linear-gradient(to left, var(--pm-shadow), transparent);
-  background-position:
-    left center,
-    right center,
-    left center,
-    right center;
-  background-repeat: no-repeat;
-  background-size:
-    1.5rem 100%,
-    1.5rem 100%,
-    0.75rem 100%,
-    0.75rem 100%;
-  background-attachment: local, local, scroll, scroll;
-}
 .pm-output pre code {
   border: 0;
   background: none;
   padding: 0;
   font-size: inherit;
   color: inherit;
+}
+
+/* In-page anchors land below the sticky header, and the row or heading a
+ * link landed on is marked. */
+.docs-prose :where(h1, h2, h3, h4, tr[id]) {
+  scroll-margin-top: 5rem;
+}
+.pm-code-row:target > td {
+  background-color: color-mix(
+    in srgb,
+    var(--ds-intent-danger) 14%,
+    transparent
+  );
+}
+a.pm-code {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+a.pm-code:hover {
+  background-color: var(--ds-intent-danger);
+  color: var(--ds-surface-base);
 }

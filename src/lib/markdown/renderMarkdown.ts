@@ -1,5 +1,6 @@
 import { Marked, type Token, type Tokens } from 'marked';
 import { parseFenceInfo, type Verification } from './fenceInfo';
+import { slugify } from './slug';
 
 export interface RenderContext {
   /** Portal project id, used for in-portal links. */
@@ -8,6 +9,8 @@ export interface RenderContext {
   githubUrl?: string;
   /** Git ref the docs were ingested from. */
   sourceRef?: string;
+  /** Slug of the doc whose table rows carry `#pmNNNN` anchors (error codes). */
+  errorsDoc?: string;
   /** Highlighted `<pre>` for a block, or undefined to render it plain. */
   highlight?: (code: string, lang: string) => string | undefined;
 }
@@ -20,17 +23,27 @@ export function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
+/** Link to an error code's row in the errors doc, when the project has one. */
+function codeHtml(code: string, ctx: RenderContext): string {
+  if (!ctx.projectId || !ctx.errorsDoc) {
+    return `<span class="pm-code">${code}</span>`;
+  }
+  return `<a class="pm-code" href="/${ctx.projectId}/guides/${ctx.errorsDoc}/#${code.toLowerCase()}">${code}</a>`;
+}
+
 function badgeHtml(v: Verification, ctx: RenderContext): string {
   switch (v.kind) {
     case 'passes':
       return '<span class="pm-badge pm-badge-pass">verified · passes</span>';
     case 'fails':
       return `<span class="pm-badge pm-badge-fail">verified · fails${
-        v.codes.length ? ` ${v.codes.join(' ')}` : ''
+        v.codes.length
+          ? ` ${v.codes.map((c) => codeHtml(c, ctx)).join(' ')}`
+          : ''
       }</span>`;
     case 'refuses':
       return `<span class="pm-badge pm-badge-refuse">refuses ${v.codes
-        .map((c) => `<span class="pm-code">${c}</span>`)
+        .map((c) => codeHtml(c, ctx))
         .join(' ')}</span>`;
     case 'excerpt': {
       const label = `excerpt of ${escapeHtml(v.path)}`;
@@ -119,12 +132,34 @@ function codeBlockHtml(token: CodeWithOutput, ctx: RenderContext): string {
   }</figure>`;
 }
 
+const ERROR_CODE = /^PM\d{4}$/;
+
 export function renderMarkdown(markdown: string, ctx: RenderContext): string {
   const marked = new Marked({ gfm: true, breaks: false, async: false });
+  const rowIds = new Set<string>();
   marked.use({
     renderer: {
       code(token) {
         return codeBlockHtml(token, ctx);
+      },
+      heading({ tokens, depth, text }) {
+        const id = slugify(text);
+        return `<h${depth} id="${escapeHtml(id)}">${this.parser.parseInline(
+          tokens,
+        )}</h${depth}>\n`;
+      },
+      tablerow({ text }) {
+        // A row whose first cell is an error code is that code's anchor
+        // (`#pm0527`), so refusal badges can link straight to it.
+        const first = text.match(/^\s*<td[^>]*>([^<]*)<\/td>/)?.[1]?.trim();
+        if (first && ERROR_CODE.test(first)) {
+          const id = first.toLowerCase();
+          if (!rowIds.has(id)) {
+            rowIds.add(id);
+            return `<tr id="${id}" class="pm-code-row">\n${text}</tr>\n`;
+          }
+        }
+        return `<tr>\n${text}</tr>\n`;
       },
     },
   });

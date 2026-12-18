@@ -1,5 +1,6 @@
 import matter from 'gray-matter';
 import type { DocCategory } from '../../config/projects.js';
+import { slugify } from '../markdown/slug.js';
 
 export interface HeadingItem {
   id: string;
@@ -16,13 +17,6 @@ export interface ParsedDoc {
   headings: HeadingItem[];
   rawMarkdown: string;
   readingMinutes: number;
-}
-
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^\w\s-]/g, '')
-    .replace(/\s+/g, '-');
 }
 
 const TIER_ALIASES: Record<string, DocCategory> = {
