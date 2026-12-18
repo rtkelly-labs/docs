@@ -38,6 +38,13 @@ export const ECOSYSTEMS: Record<EcosystemId, EcosystemConfig> = {
   },
 };
 
+export type DocCategory =
+  | 'Overview'
+  | 'Guides'
+  | 'Reference'
+  | 'Internals & Engineering Spikes'
+  | 'General';
+
 export interface ProjectConfig {
   id: string;
   ecosystem: EcosystemId;
@@ -52,6 +59,24 @@ export interface ProjectConfig {
   featured?: boolean;
   color: string;
   localPath: string;
+  /** Env var that, when set, overrides `localPath` (e.g. a worktree on a feature branch). */
+  localPathEnv?: string;
+  /** Env var holding extra doc files (path-delimited) to ingest alongside `docsDir`. */
+  extraDocsEnv?: string;
+  /** Git ref used for "view source" links from docs (defaults to `main`). */
+  sourceRef?: string;
+  /**
+   * Doc tier by leading number (`'01'`) or file name (`'01-overview.md'`).
+   * A doc's `tier:` frontmatter wins over this; with neither, Parquet's number
+   * heuristics apply.
+   */
+  tierMap?: Record<string, DocCategory>;
+  /**
+   * TextMate grammars the project ships for its own languages, copied by the
+   * ingest into `src/data/<id>/grammars/<lang>.tmLanguage.json` and registered
+   * with the highlighter under `lang`.
+   */
+  grammars?: { lang: string; file: string }[];
   docsDir: string;
   apiBaselinesDir?: string;
   ledgerFile?: string;
@@ -139,7 +164,64 @@ export const PROJECTS: ProjectConfig[] = [
       architecture: true,
     },
   },
+  {
+    id: 'proofmark',
+    ecosystem: 'dotnet',
+    name: 'Proofmark',
+    shortName: 'Proofmark',
+    language: 'C# / .NET',
+    tagline: 'One-line claims about a .NET library, run as xUnit tests',
+    description:
+      'Proofmark turns claims written in docs, doc comments and .claims files into tests: each claim binds to the member it names and runs against the real library, and a claim that cannot bind refuses the build.',
+    version: 'unreleased',
+    githubUrl: 'https://github.com/rtkelly-labs/Proofmark',
+    badge: 'Claims as Tests',
+    featured: true,
+    color: '#10b981',
+    localPath: '../Proofmark',
+    localPathEnv: 'PROOFMARK_PATH',
+    extraDocsEnv: 'PROOFMARK_EXTRA_DOCS',
+    sourceRef: 'main',
+    grammars: [
+      { lang: 'claims', file: 'editors/textmate/claims.tmLanguage.json' },
+      {
+        lang: 'gherkin',
+        file: 'editors/textmate/gherkin-proofmark.tmLanguage.json',
+      },
+    ],
+    docsDir: 'docs',
+    tierMap: {
+      '01': 'Guides',
+      '02': 'Guides',
+      '04': 'Guides',
+      '08': 'Guides',
+      '10': 'Guides',
+      '17': 'Guides',
+      '03': 'Reference',
+      '05': 'Reference',
+      '06': 'Reference',
+      '07': 'Reference',
+      '09': 'Reference',
+      '11': 'Reference',
+      '12': 'Reference',
+      '13': 'Internals & Engineering Spikes',
+      '14': 'Internals & Engineering Spikes',
+      '15': 'Internals & Engineering Spikes',
+      '16': 'Internals & Engineering Spikes',
+    },
+    features: {
+      guides: true,
+      apiGrid: false,
+      ledger: false,
+      architecture: false,
+    },
+  },
 ];
+
+/** `0.1.0` → `v0.1.0`; a non-numeric version (`unreleased`) is shown as is. */
+export function formatVersion(version: string): string {
+  return /^\d/.test(version) ? `v${version}` : version;
+}
 
 export function getProject(id: string): ProjectConfig | undefined {
   return PROJECTS.find((p) => p.id === id);

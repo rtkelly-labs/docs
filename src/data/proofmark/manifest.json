@@ -1,0 +1,14 @@
+{
+  "projectId": "proofmark",
+  "projectName": "Proofmark",
+  "version": "unreleased",
+  "sourceRef": "546e4302e16578431b570d74f1b9d5a646ebb2af",
+  "updatedAt": "2026-12-18T15:16:19.891Z",
+  "stats": {
+    "docCount": 13,
+    "apiSymbolCount": 0,
+    "modelCount": 0,
+    "ledgerEntryCount": 0
+  },
+  "models": []
+}

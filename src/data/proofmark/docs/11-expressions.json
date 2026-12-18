@@ -1,0 +1,21 @@
+{
+  "slug": "11-expressions",
+  "projectId": "proofmark",
+  "title": "Expressions",
+  "category": "Reference",
+  "order": 11,
+  "headings": [
+    {
+      "id": "operators-macros-and-named-arguments",
+      "text": "Operators, macros and named arguments",
+      "level": 2
+    },
+    {
+      "id": "what-a-claims-cel-refuses",
+      "text": "What a claim's CEL refuses",
+      "level": 2
+    }
+  ],
+  "rawMarkdown": "# Expressions\n\nA claim's inputs, arguments and outcome are CEL expressions ([Strict CEL](/proofmark/guides/10-cel/)), plus named arguments and\nlambdas.\n\n```csharp\nnamespace Lib;\n\npublic static class Calc\n{\n    public static int Add(int a, int b) => a + b;\n\n    public static long Sum(int[] xs) => System.Linq.Enumerable.Sum(xs);\n\n    public static int[] Doubles(int[] xs) => System.Array.ConvertAll(xs, static x => x * 2);\n\n    public static string Join(string a, string b) => a + b;\n\n    public static bool Has(System.Collections.Generic.Dictionary<string, int> map, string key) => map.ContainsKey(key);\n}\n```\n\n## Operators, macros and named arguments\n\n```claims\nLib.Calc.Add\n    2, 3 -- Add() --> 2 + 3\n    2, 3 -- Add() --> 5 > 4 ? 5 : 0\n    Add(a: 2, b: 3) --> 5\n    Add(b: 3, a: 2) --> 5\n\nLib.Calc.Doubles\n    [1, 2] -- Doubles() --> [1, 2].map(x, x * 2)\n    [1, 2] -- Doubles() --> [2, 4].filter(x, x > 0)\n\nLib.Calc.Sum\n    [1, 2] -- Sum() --> [1, 2].all(x, x > 0) ? 3 : 0\n\nLib.Calc.Join\n    \"a\" + \"b\", \"c\" -- Join() --> \"abc\"\n    \"a\", \"b\" -- Join() --> \"a\" + \"b\"\n\nLib.Calc.Has\n    {\"a\": 1}, \"a\" -- Has() --> \"a\" in {\"a\": 1}\n```\n\n## What a claim's CEL refuses\n\nMixed number types are CEL's type error:\n\n```claims refuses PM0202\nLib.Calc.Add\n    2, 3 -- Add() --> 1 + 1.5\n```\n\n```text\nPM0202 '+' can't add an int and a double; convert one with int() or double()\n```\n\nArithmetic in an input is a 64-bit CEL int, which an `int` parameter does not take; a literal takes its parameter's type:\n\n```claims refuses PM0524\nLib.Calc.Add\n    1 + 1, 3 -- Add() --> 5\n```\n\n```text\nPM0524 '1 + 1, 3 -- Add() --> 5' does not compile against Calc.Add(int, int): Argument 1: cannot convert from 'long' to 'int'\n```\n\n`has()` is not run yet:\n\n```claims refuses PM0522\nLib.Calc.Sum\n    [1, 2] -- Sum() --> has({\"a\": 3}.a) ? 3 : 0\n```\n\n```text\nPM0522 has({\"a\": 3}.a) is not run as a test yet\n```\n",
+  "readingMinutes": 2
+}

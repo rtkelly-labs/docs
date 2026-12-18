@@ -1,0 +1,51 @@
+{
+  "slug": "02-getting-started",
+  "projectId": "proofmark",
+  "title": "Getting started",
+  "category": "Guides",
+  "order": 2,
+  "headings": [
+    {
+      "id": "a-test-project",
+      "text": "A test project",
+      "level": 2
+    },
+    {
+      "id": "a-first-claim",
+      "text": "A first claim",
+      "level": 2
+    },
+    {
+      "id": "running-the-tests",
+      "text": "Running the tests",
+      "level": 2
+    },
+    {
+      "id": "a-claim-that-does-not-hold",
+      "text": "A claim that does not hold",
+      "level": 2
+    },
+    {
+      "id": "a-claim-that-cant-become-a-test",
+      "text": "A claim that can't become a test",
+      "level": 2
+    },
+    {
+      "id": "registering-names",
+      "text": "Registering names",
+      "level": 2
+    },
+    {
+      "id": "central-package-management",
+      "text": "Central package management",
+      "level": 2
+    },
+    {
+      "id": "adopting-gradually",
+      "text": "Adopting gradually",
+      "level": 2
+    }
+  ],
+  "rawMarkdown": "# Getting started\n\nProofmark.Testing turns the claims in a library's doc comments into xUnit v3 tests, in a test project you add.\n\n## A test project\n\n`$(ProofmarkPackageVersion)` stands for the Proofmark.Testing version you install:\n\n```xml from tests/Skeleton/Lib.Tests/Lib.Tests.csproj\n<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n    <OutputType>Exe</OutputType>\n    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>\n  </PropertyGroup>\n  <ItemGroup>\n    <PackageReference Include=\"xunit.v3.mtp-v2\" Version=\"4.0.3\" />\n    <PackageReference Include=\"Proofmark.Testing\" Version=\"$(ProofmarkPackageVersion)\" />\n  </ItemGroup>\n  <ItemGroup>\n    <ProjectReference Include=\"..\\Lib\\Lib.csproj\" />\n    <ProofmarkDocProject Include=\"..\\Lib\\Lib.csproj\" />\n  </ItemGroup>\n</Project>\n```\n\n`<ProofmarkDocProject>` forwards the library's sources to the generator, so every diagnostic and failure points at\nthe library's own doc line; nothing is added to the library. A multi-targeted library is read once.\n\n## A first claim\n\nA claim in a member's `<code>` block is a test:\n\n```csharp\nnamespace Lib;\n\npublic static class Calc\n{\n    /// <summary>The sum of two numbers.</summary>\n    /// <code>\n    /// 2, 3 -- Add() --> 5\n    /// </code>\n    public static int Add(int a, int b) => a + b;\n}\n```\n\n## Running the tests\n\nThe tests run on Microsoft.Testing.Platform (MTP). With this in the repository's `global.json`, `dotnet test --project\nLib.Tests` runs them:\n\n```json from tests/Skeleton/global.json\n{\n  \"test\": {\n    \"runner\": \"Microsoft.Testing.Platform\"\n  }\n}\n```\n\nA repository still on VSTest (no `test` block) runs them another way, on the .NET 10 SDK and later:\n\n| Command | Result |\n|---|---|\n| `dotnet run --project Lib.Tests/Lib.Tests.csproj` | runs the tests: `succeeded: 1` |\n| `Lib.Tests/bin/Debug/net10.0/Lib.Tests` | runs the tests |\n| `dotnet test --project Lib.Tests/Lib.Tests.csproj` | `MSBUILD : error MSB1001: Unknown switch.` |\n| `dotnet test Lib.Tests/Lib.Tests.csproj` | `error : Testing with VSTest target is no longer supported by Microsoft.Testing.Platform on .NET 10 SDK and later.` |\n\nThe `global.json` switch is repository-wide: once it names MTP, `dotnet test` refuses every project still on VSTest,\nso each NUnit or MSTest project moves to its framework's MTP runner first.\n\n## A claim that does not hold\n\nIt fails its test with PM0501, at its doc line:\n\n```csharp fails\npublic static class Calc\n{\n    /// <code>2, 3 -- Add() --> 6</code>\n    public static int Add(int a, int b) => a + b;\n}\n```\n\n```text\nPM0501 2, 3 -- Add() --> 6 does not hold: it gave 5\n```\n\n## A claim that can't become a test\n\nIt is a build error at its doc line:\n\n```csharp refuses PM0520\npublic static class Calc\n{\n    /// <code>Ten, 5 -- Add() --> 15</code>\n    public static int Add(int a, int b) => a + b;\n}\n```\n\n```text\nPM0520 'Ten' is not a definition, a lambda parameter, Calc.Add(int, int) or a registered function; register the class that defines it with [assembly: ProofmarkFunctions(typeof(...))]\n```\n\n## Registering names\n\nA claim names its lambda parameters, its block's definitions, the documented member, and the public static members of\nthe classes the test project registers. Registering a class gives claims `Ten`:\n\n```csharp\n[assembly: Proofmark.Testing.ProofmarkFunctions(typeof(Lib.Tests.Numbers))]\n\nnamespace Lib.Tests;\n\npublic static class Numbers\n{\n    public static int Ten => 10;\n}\n```\n\n```csharp\npublic static class Totals\n{\n    /// <code>Ten, 5 -- Sum() --> 15</code>\n    public static int Sum(int a, int b) => a + b;\n}\n```\n\nA `[ProofmarkProjection]` method says how claims compare a type whose own `Equals` doesn't compare by value. Resultful's\nregistration has both tags and projections:\n\n```csharp from tests/Proofmark.Generator.Tests/Parity/ResultfulWorkload.cs\n[assembly: Proofmark.Testing.ProofmarkFunctions(typeof(Resultful.Option), typeof(Resultful.Result), typeof(Corpus.ResultfulTags))]\n\nnamespace Corpus\n{\n    /// <summary>The tags Resultful's claims use that Resultful has no static member for.</summary>\n    public static class ResultfulTags\n    {\n        public static OneOf.Types.None None => default;\n\n        public static Resultful.Unit Unit => Resultful.Unit.Value;\n\n        /// <summary>A Result compares as (\"Ok\", its value) or (\"Fail\", its errors): its own Equals compares the errors by reference.</summary>\n        [Proofmark.Testing.ProofmarkProjection]\n        public static object CompareAs<T>(Resultful.Result<T> result) => result.Match<object>(value => (\"Ok\", value), errors => (\"Fail\", System.Linq.Enumerable.ToList(errors)));\n    }\n}\n```\n\n## Central package management\n\nThe versions move to `Directory.Packages.props`:\n\n```xml from tests/SkeletonCpm/Directory.Packages.props\n<Project>\n  <PropertyGroup>\n    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>\n  </PropertyGroup>\n  <ItemGroup>\n    <PackageVersion Include=\"xunit.v3.mtp-v2\" Version=\"4.0.3\" />\n    <PackageVersion Include=\"Proofmark.Testing\" Version=\"$(ProofmarkPackageVersion)\" />\n  </ItemGroup>\n</Project>\n```\n\nand the test project's references lose theirs:\n\n```xml from tests/SkeletonCpm/Lib.Tests/Lib.Tests.csproj\n<PackageReference Include=\"xunit.v3.mtp-v2\" />\n<PackageReference Include=\"Proofmark.Testing\" />\n```\n\n## Adopting gradually\n\nWhile a library works through its first diagnostics, `<ProofmarkClaimSeverity>warning</ProofmarkClaimSeverity>` in the\ntest project makes the claims that bind build and run and the rest warnings, even under `TreatWarningsAsErrors`.\n\nA projection's shape (PM0526), PM07xx–PM09xx and CS8785 stay errors, and when no claim binds the run fails with exit\ncode 8, `Zero tests ran`. Every code is in [12-errors.md](/proofmark/guides/12-errors/).\n",
+  "readingMinutes": 4
+}

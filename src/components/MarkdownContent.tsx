@@ -1,10 +1,19 @@
-import { marked } from 'marked';
+import { Prose } from '@/components/ClientDesignSystem';
+import { getHighlighter, highlightToHtml } from '@/lib/markdown/highlight';
+import {
+  type RenderContext,
+  renderMarkdown,
+} from '@/lib/markdown/renderMarkdown';
 
 interface MarkdownContentProps {
   content: string;
+  context?: RenderContext;
 }
 
-export function MarkdownContent({ content }: MarkdownContentProps) {
+export async function MarkdownContent({
+  content,
+  context = {},
+}: MarkdownContentProps) {
   // Pre-process GitHub alerts: > [!NOTE], > [!TIP], > [!IMPORTANT], > [!WARNING], > [!CAUTION]
   const preprocessed = content.replace(
     /^>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*([\s\S]*?)(?=(?:\n[^\n>]|\n*$))/gm,
@@ -17,16 +26,15 @@ export function MarkdownContent({ content }: MarkdownContentProps) {
     },
   );
 
-  const html = marked.parse(preprocessed, {
-    gfm: true,
-    breaks: false,
-    async: false,
-  }) as string;
+  const highlighter = await getHighlighter(context.projectId);
+  const html = renderMarkdown(preprocessed, {
+    highlight: (code, lang) => highlightToHtml(highlighter, code, lang),
+    ...context,
+  });
 
   return (
-    <div
-      className="prose-ladder space-y-4"
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
+    <Prose>
+      <div dangerouslySetInnerHTML={{ __html: html }} />
+    </Prose>
   );
 }

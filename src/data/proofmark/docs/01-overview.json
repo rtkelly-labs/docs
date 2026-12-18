@@ -1,0 +1,31 @@
+{
+  "slug": "01-overview",
+  "projectId": "proofmark",
+  "title": "Overview",
+  "category": "Guides",
+  "order": 1,
+  "headings": [
+    {
+      "id": "at-a-glance",
+      "text": "At a glance",
+      "level": 2
+    },
+    {
+      "id": "packages",
+      "text": "Packages",
+      "level": 2
+    },
+    {
+      "id": "pages",
+      "text": "Pages",
+      "level": 2
+    },
+    {
+      "id": "the-library",
+      "text": "The library",
+      "level": 2
+    }
+  ],
+  "rawMarkdown": "# Overview\n\nProofmark turns one-line claims about a .NET library into tests: each claim below runs as an xUnit test against the\n[library](#the-library) at the end of the page.\n\n\n## At a glance\n\nInputs, the call, and what it gives ([Claims](/proofmark/guides/03-claims/)); in a `.claims` file each block starts with its member's\nID, and in a doc comment the claim stands alone in `<code>`:\n\n```claims\nShop.Cart.Total\n    [1, 2, 3] -- Total() --> 6\n    Total([1, 2]) --> 3\n```\n\nA definition and a lambda ([Claims](/proofmark/guides/03-claims/#definitions)):\n\n```claims\nShop.Cart.Apply\n    (two = 2)\n    two -- Apply(x => x + 1) --> 3\n```\n\nAn exception ([Outcomes](/proofmark/guides/06-outcomes/#throws)):\n\n```claims\nShop.Cart.Cheapest\n    [] -- Cheapest() --> throws EmptyCart\n```\n\nLists, maps and holes ([Outcomes](/proofmark/guides/06-outcomes/#holes)):\n\n```claims\nShop.Cart.Split\n    \"a,b\" -- Split() --> [\"a\", \"b\"]\n    \"a,b\" -- Split() --> [_, \"b\"]\n\nShop.Cart.Tally\n    \"a b a\" -- Tally() --> {\"a\": 2, \"b\": 1}\n```\n\nStand-ins checked for their calls ([Outcomes](/proofmark/guides/06-outcomes/#stand-ins)):\n\n```claims\nShop.Cart.Each\n    [1] -- Each(f) --> f(1) runs\n    [] -- Each(f) --> runs    (f not called)\n```\n\nMethods and conversions of a value ([Binding](/proofmark/guides/07-binding/)):\n\n```claims\nShop.Money.Twice\n    Money(2.5) -- Twice() --> Money(5)\n\nShop.Money.implicit operator Money\n    2.5 --> Money(2.5)\n```\n\nA claim that does not hold fails its test:\n\n```claims fails\nShop.Cart.Total\n    [1, 2] -- Total() --> 4\n```\n\n```text\nPM0501 [1, 2] -- Total() --> 4 does not hold: it gave 3\n```\n\nA claim that names nothing the library defines does not build ([Names](/proofmark/guides/05-names/)):\n\n```claims refuses PM0520\nShop.Cart.Total\n    [1, 2] -- Total() --> Sum(3)\n```\n\n```text\nPM0520 'Sum' is not a definition, a lambda parameter, Cart.Total(int[]) or a registered function; register the class that defines it with [assembly: ProofmarkFunctions(typeof(...))]\n```\n\n## Packages\n\n| Package | Install it to |\n|---|---|\n| `Proofmark.Testing` | run claims as tests, in a test project ([Getting started](/proofmark/guides/02-getting-started/)) |\n| `Proofmark.Cel` | parse, check and evaluate strict CEL |\n| `Proofmark.Scenarios` | read claim lines and Gherkin into claims |\n| `Proofmark.Hosting` | read claims from another file format |\n\n## Pages\n\n| To | Read |\n|---|---|\n| set up a test project | [Getting started](/proofmark/guides/02-getting-started/) |\n| write a claim line | [Claims](/proofmark/guides/03-claims/) |\n| keep claims beside the code | [Claims files](/proofmark/guides/04-claims-files/) |\n| know what a name means | [Names](/proofmark/guides/05-names/) |\n| claim what a call gives | [Outcomes](/proofmark/guides/06-outcomes/) |\n| know which member runs | [Binding](/proofmark/guides/07-binding/) |\n| claim on a service and its collaborators | [Wiring](/proofmark/guides/08-wiring/) |\n| run CEL without claims | [Strict CEL](/proofmark/guides/10-cel/) |\n| write CEL in a claim | [Expressions](/proofmark/guides/11-expressions/) |\n| look up a code | [Errors](/proofmark/guides/12-errors/) |\n| see what is defended | [Security](/proofmark/guides/16-security/) |\n\n## The library\n\n```csharp\nusing System.Linq;\n\nnamespace Shop;\n\npublic sealed record Money(decimal Amount)\n{\n    public Money Twice() => new(Amount * 2);\n\n    public static implicit operator Money(decimal amount) => new(amount);\n}\n\npublic sealed class EmptyCart() : System.Exception(\"the cart is empty\");\n\npublic static class Cart\n{\n    public static int Total(int[] prices) => prices.Sum();\n\n    public static int Cheapest(int[] prices) => prices.Length == 0 ? throw new EmptyCart() : prices.Min();\n\n    public static string[] Split(string text) => text.Split(',');\n\n    public static System.Collections.Generic.Dictionary<string, int> Tally(string text) =>\n        text.Split(' ').GroupBy(static w => w).ToDictionary(static g => g.Key, static g => g.Count());\n\n    public static int Apply(int value, System.Func<int, int> f) => f(value);\n\n    public static void Each(int[] items, System.Action<int> f) => System.Array.ForEach(items, f);\n}\n```\n",
+  "readingMinutes": 3
+}

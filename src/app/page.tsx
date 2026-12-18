@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { Badge } from '@rtkelly13/design-system';
 import { ArrowRight, Cpu, ExternalLink, Globe, Table } from 'lucide-react';
 import Link from 'next/link';
+import { Badge } from '@/components/ClientDesignSystem';
 import { PortalHeader } from '@/components/PortalHeader';
-import { PROJECTS, type ProjectConfig } from '@/config/projects';
+import { formatVersion, PROJECTS, type ProjectConfig } from '@/config/projects';
 
 function getProjectStats() {
   let totalDocs = 0;
@@ -62,7 +62,7 @@ function ProjectCard({ project }: { project: ProjectConfig }) {
             </h3>
           </div>
           <span className="text-xs font-mono px-2 py-0.5 border border-[var(--ds-border-default)] text-[var(--ds-text-secondary)]">
-            v{project.version}
+            {formatVersion(project.version)}
           </span>
         </div>
 

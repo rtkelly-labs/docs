@@ -82,6 +82,15 @@ export default async function GuideDocPage({ params }: PageProps) {
   }
 
   const doc: DocData = JSON.parse(fs.readFileSync(docPath, 'utf-8'));
+  const manifestPath = path.join(
+    process.cwd(),
+    'src/data',
+    project.id,
+    'manifest.json',
+  );
+  const manifest: { sourceRef?: string } = fs.existsSync(manifestPath)
+    ? JSON.parse(fs.readFileSync(manifestPath, 'utf-8'))
+    : {};
   const catalog: Omit<DocData, 'rawMarkdown'>[] = JSON.parse(
     fs.readFileSync(catalogPath, 'utf-8'),
   );
@@ -229,7 +238,14 @@ export default async function GuideDocPage({ params }: PageProps) {
         </div>
       </div>
 
-      <MarkdownContent content={doc.rawMarkdown} />
+      <MarkdownContent
+        content={doc.rawMarkdown}
+        context={{
+          projectId: project.id,
+          githubUrl: project.githubUrl,
+          sourceRef: manifest.sourceRef ?? project.sourceRef,
+        }}
+      />
     </DocsViewShell>
   );
 }
