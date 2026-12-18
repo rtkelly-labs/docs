@@ -130,6 +130,19 @@ async function ingestProject(
   console.log(`Source: ${projectSourcePath}`);
   const mainDumpDir = fromMain ? fetchMainDump(project) : null;
 
+  if (
+    !fs.existsSync(projectSourcePath) &&
+    !mainDumpDir &&
+    fs.existsSync(path.join(projectOutDir, 'manifest.json'))
+  ) {
+    // No source here (e.g. CI): keep the committed data rather than replace
+    // it with empty stubs.
+    console.warn(
+      `[WARN] Source path not found for ${project.id}: ${projectSourcePath}. Keeping committed data.`,
+    );
+    return;
+  }
+
   if (!fs.existsSync(projectSourcePath) && !mainDumpDir) {
     console.warn(
       `[WARN] Source path not found for ${project.id}: ${projectSourcePath}. Generating stub data.`,

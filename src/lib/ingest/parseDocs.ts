@@ -20,7 +20,6 @@ export interface ParsedDoc {
 }
 
 const TIER_ALIASES: Record<string, DocCategory> = {
-  overview: 'Overview',
   guide: 'Guides',
   guides: 'Guides',
   reference: 'Reference',

@@ -82,6 +82,16 @@ pnpm ingest:local
 pnpm dev
 ```
 
+### Proofmark (from a remote branch)
+
+```bash
+# Fetch origin/rtkelly13/pm-33-engine into a detached worktree under temp/
+# (registered in your Proofmark repo), then ingest it
+PROOFMARK_PATH=~/code/rtkelly-labs/Proofmark pnpm ingest:proofmark
+```
+
+Without a source checkout (e.g. CI), the ingest keeps each project's committed `src/data` instead of writing stubs.
+
 ### Static Export
 
 ```bash

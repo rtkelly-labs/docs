@@ -39,7 +39,6 @@ export const ECOSYSTEMS: Record<EcosystemId, EcosystemConfig> = {
 };
 
 export type DocCategory =
-  | 'Overview'
   | 'Guides'
   | 'Reference'
   | 'Internals & Engineering Spikes'
