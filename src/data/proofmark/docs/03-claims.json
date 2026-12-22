@@ -1,0 +1,36 @@
+{
+  "slug": "03-claims",
+  "projectId": "proofmark",
+  "title": "Claims",
+  "category": "Reference",
+  "order": 3,
+  "headings": [
+    {
+      "id": "arrows",
+      "text": "Arrows",
+      "level": 2
+    },
+    {
+      "id": "tails",
+      "text": "Tails",
+      "level": 2
+    },
+    {
+      "id": "definitions",
+      "text": "Definitions",
+      "level": 2
+    },
+    {
+      "id": "no-async",
+      "text": "No async",
+      "level": 2
+    },
+    {
+      "id": "doc-comments",
+      "text": "Doc comments",
+      "level": 2
+    }
+  ],
+  "rawMarkdown": "# Claims\n\nA claim is one line: inputs, `--`, the call, `-->`, and what it gives. Which member it runs is in\n[Binding](/proofmark/guides/07-binding/), and what may follow `-->` in [Outcomes](/proofmark/guides/06-outcomes/).\n\n| Part | Example | Section |\n|---|---|---|\n| arrows | `2, 3 -- Add() --> 5`, `2, 3 ── Add() ──▶ 5` | [Arrows](#arrows) |\n| a tail | `    adds them`, after four spaces | [Tails](#tails) |\n| a definition | `(two = 2)` | [Definitions](#definitions) |\n| no `await` | `Add(2, 3)` | [No async](#no-async) |\n| doc comments | `<code>2, 3 -- Add() --> 5</code>` | [Doc comments](#doc-comments) |\n```csharp\nnamespace Lib;\n\npublic static class Calc\n{\n    /// <code>2, 3 -- Add() --> 5</code>\n    public static int Add(int a, int b) => a + b;\n\n    public static int Less(int a, int b) => a - b;\n}\n```\n\n## Arrows\n\nASCII arrows (`--`, `-->`) take a space each side, Unicode ones (`──`, `──▶`) need none; an input may be labelled, and a\nclaim with every argument in its call needs no `--`:\n\n```claims\nLib.Calc.Add\n    2, 3 -- Add() --> 5\n    2, 3 ── Add() ──▶ 5\n    Add(2, 3) --> 5\n    2, 3 ──Add()──▶ 5\n    a: 2, 3 -- Add() --> 5\n```\n\nArrows without spaces are no claim:\n\n```claims refuses PM0530\nLib.Calc.Add\n    # PM0530\n    2, 3 --Add()--> 5\n```\n\n```text\nPM0530 '2, 3 --Add()--> 5' is not a claim, and a claims file has no prose; write a claim with its arrows, such as 2, 3 -- Add() --> 5, a definition such as (two = 2), or a # comment\n```\n\nA claim has one call:\n\n```claims refuses PM0620\nLib.Calc.Add\n    2 -- Add(1) -- Add(1) --> 4\n```\n\n```text\nPM0620 a claim has one call under test, but this one has 2 '--'; chain the calls in one operation, or move setup into a given\n```\n\n## Tails\n\nAfter four spaces, a claim may end in prose:\n\n```claims\nLib.Calc.Add\n    2, 3 -- Add() --> 5    adds them\n```\n\nA check in brackets is `(x not called)` alone ([Stand-ins](/proofmark/guides/06-outcomes/#stand-ins)):\n\n```claims refuses PM0510\nLib.Calc.Add\n    2, 3 -- Add() --> 5    (log(1) runs)\n```\n\n```text\nPM0510 notes are prose or (x not called); move 'log(1) runs' to the outcome\n```\n\n## Definitions\n\nA definition on its own line names a value for every claim of its member's block, above or below it:\n\n```claims\nLib.Calc.Add\n    two, 3 -- Add() --> 5\n    (two = 2)\n```\n\nUnder another member, the name is undefined:\n\n```claims refuses PM0525\nLib.Calc.Add\n    (two = 2)\n    two, 3 -- Add() --> 5\n\nLib.Calc.Less\n    # PM0525\n    two, 1 -- Less() --> 1\n```\n\n```text\nPM0525 'two' is a stand-in, which is not run as a test yet; define it in the block, such as (two = x => x + 1)\n```\n\n## No async\n\nA claim never says `await`; a task is awaited for it ([Async members](/proofmark/guides/07-binding/#async-members)):\n\n```claims refuses PM0511\nLib.Calc.Add\n    await Add(2, 3) --> 5\n```\n\n```text\nPM0511 Proofmark has no async: tasks are awaited for you; write Add(2, 3)\n```\n\n## Doc comments\n\nIn a doc comment, claims stand in a `<code>` or `<code lang=\"claims\">` block, on its lines or inline; XML entities are\nread as their characters, and a block of another `lang` is left alone:\n\n```csharp\nnamespace Lib;\n\npublic static class Doc\n{\n    /// <code>\n    /// 1 -- Twice() --&gt; 2\n    /// 2 -- Twice() --> 4\n    /// </code>\n    public static int Twice(int x) => x * 2;\n\n    /// <code>true &amp;&amp; false -- Both() --> false</code>\n    public static bool Both(bool x) => x;\n\n    /// <code lang=\"claims\">\n    /// 1 -- Thrice() --> 3\n    /// </code>\n    /// <code lang=\"csharp\">\n    /// while (x --> 0) { }\n    /// </code>\n    public static int Thrice(int x) => x * 3;\n}\n```\n\nA `<code>` block that never closes:\n\n```csharp refuses PM0534\nnamespace Lib;\n\npublic static class Open\n{\n    /// <code>\n    /// 1 -- Twice() --> 2\n    public static int Twice(int x) => x * 2;\n}\n```\n\n```text\nPM0534 this <code> block has claims but never closes, so they are not run; end it with </code>\n```\n",
+  "readingMinutes": 3
+}

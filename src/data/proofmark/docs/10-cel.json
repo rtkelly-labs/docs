@@ -1,0 +1,31 @@
+{
+  "slug": "10-cel",
+  "projectId": "proofmark",
+  "title": "Strict CEL",
+  "category": "Guides",
+  "order": 10,
+  "headings": [
+    {
+      "id": "parse-check-evaluate",
+      "text": "Parse, check, evaluate",
+      "level": 2
+    },
+    {
+      "id": "variables",
+      "text": "Variables",
+      "level": 2
+    },
+    {
+      "id": "a-step-limit",
+      "text": "A step limit",
+      "level": 2
+    },
+    {
+      "id": "refusals",
+      "text": "Refusals",
+      "level": 2
+    }
+  ],
+  "rawMarkdown": "# Strict CEL\n\n`Proofmark.Cel` parses, type-checks and evaluates [CEL](https://cel.dev) on its own, with no claims: each step returns a\nresult, never throws. It is NativeAOT- and trim-safe, and reaches nothing of its host, so it can run rules others write.\n\n## Parse, check, evaluate\n\n| Step | Call | A failure is |\n|---|---|---|\n| parse | `Parser.Parse(text)` | a diagnostic, PM01xx or PM04xx |\n| check | `Checker.Check(parsed, shape)` | a diagnostic, PM02xx |\n| evaluate | `Evaluator.Evaluate(expression, bindings)` | an `ErrorValue`, PM03xx |\n\n```csharp\nusing System.Collections.Generic;\nusing Proofmark.Evaluation;\nusing Proofmark.Expressions;\nusing Proofmark.Values;\n\nnamespace Rules;\n\npublic static class Cel\n{\n    /// <code>\n    /// \"1 + 2 * 3\" -- Run() --> \"7\"\n    /// \"[1, 2].map(x, x * 2)\" -- Run() --> \"[2, 4]\"\n    /// </code>\n    public static string Run(string text)\n    {\n        var parsed = Parser.Parse(text);\n        if (!parsed.Succeeded)\n        {\n            return parsed.Diagnostics[0].ToString();\n        }\n\n        var types = Checker.Check(parsed, Shape.Empty);\n        if (!types.Succeeded)\n        {\n            return types.Diagnostics[0].ToString();\n        }\n\n        var value = Evaluator.Evaluate(parsed.Expression!, new Dictionary<string, Value>());\n        return value is ErrorValue error ? error.Code : value.ToString();\n    }\n}\n```\n\n## Variables\n\nA shape types the variables, and the evaluation binds their values:\n\n```csharp\nusing System.Collections.Generic;\nusing Proofmark.Evaluation;\nusing Proofmark.Expressions;\nusing Proofmark.Values;\n\nnamespace Rules;\n\npublic static class Ages\n{\n    /// <code>\n    /// 20 -- Adult() --> \"true\"\n    /// 12 -- Adult() --> \"false\"\n    /// </code>\n    public static string Adult(long age)\n    {\n        var parsed = Parser.Parse(\"age >= 18\");\n        var types = Checker.Check(parsed, Shape.Empty.WithVariable(\"age\", ExprType.Int));\n        if (!types.Succeeded)\n        {\n            return types.Diagnostics[0].ToString();\n        }\n\n        return Evaluator.Evaluate(parsed.Expression!, new Dictionary<string, Value> { [\"age\"] = new IntValue(age) }).ToString();\n    }\n}\n```\n\n## A step limit\n\nAn evaluation stops after its step limit, a million by default:\n\n```csharp\nusing System.Collections.Generic;\nusing Proofmark.Evaluation;\nusing Proofmark.Expressions;\nusing Proofmark.Values;\n\nnamespace Rules;\n\npublic static class Limits\n{\n    /// <code>\n    /// \"[1, 2, 3].map(x, x * x)\" -- Bounded() --> \"error(PM0318 the evaluation took more than 5 steps; it does too much work to finish)\"\n    /// </code>\n    public static string Bounded(string text) =>\n        Evaluator.Evaluate(Parser.Parse(text).Expression!, new Dictionary<string, Value>(), stepLimit: 5).ToString();\n}\n```\n\n## Refusals\n\nA parse error, a type error and a runtime error each carry a code, listed in [Errors](/proofmark/guides/12-errors/):\n\n```claims\nRules.Cel.Run\n    \"1 +\" -- Run() --> \"PM0103 expected a value after '+', but the expression ended\"\n    \"'a' + 1\" -- Run() --> \"PM0202 '+' can't add a string and an int; convert one with string() or int()\"\n    \"1 / 0\" -- Run() --> \"PM0302\"\n```\n\nStrict CEL refuses the claim forms, named arguments and lambdas ([Expressions](/proofmark/guides/11-expressions/)):\n\n```claims\nRules.Cel.Run\n    \"f(x: 1)\" -- Run() --> \"PM0409 named arguments aren't CEL; pass 'x' by position\"\n    \"f(() => 1)\" -- Run() --> \"PM0410 lambdas aren't CEL; loop with a macro, as in xs.map(x, x + 1)\"\n```\n",
+  "readingMinutes": 2
+}

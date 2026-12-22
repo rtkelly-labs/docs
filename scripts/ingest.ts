@@ -25,6 +25,8 @@ interface ProjectManifest {
   projectId: string;
   projectName: string;
   version: string;
+  /** Branch (or commit) the docs were read from, for source links. */
+  sourceRef?: string;
   updatedAt: string;
   stats: {
     docCount: number;
@@ -82,6 +84,30 @@ function fetchMainDump(project: ProjectConfig): string | null {
   }
 }
 
+/**
+ * The ref source links should point at: the checkout's upstream branch when it
+ * tracks one, else its commit (a local branch name may not exist on GitHub).
+ */
+function detectSourceRef(sourcePath: string): string | undefined {
+  const git = (args: string) =>
+    execSync(`git ${args}`, {
+      cwd: sourcePath,
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  try {
+    return git('rev-parse --abbrev-ref --symbolic-full-name @{u}').replace(
+      /^[^/]+\//,
+      '',
+    );
+  } catch {}
+  try {
+    return git('rev-parse HEAD');
+  } catch {
+    return undefined;
+  }
+}
+
 async function ingestProject(
   project: ProjectConfig,
   fromMain: boolean = false,
@@ -94,8 +120,28 @@ async function ingestProject(
   const docsOutDir = path.join(projectOutDir, 'docs');
   fs.mkdirSync(docsOutDir, { recursive: true });
 
-  const projectSourcePath = path.resolve(ROOT_DIR, project.localPath);
+  const envPath = project.localPathEnv
+    ? process.env[project.localPathEnv]
+    : undefined;
+  const projectSourcePath = path.resolve(
+    ROOT_DIR,
+    envPath || project.localPath,
+  );
+  console.log(`Source: ${projectSourcePath}`);
   const mainDumpDir = fromMain ? fetchMainDump(project) : null;
+
+  if (
+    !fs.existsSync(projectSourcePath) &&
+    !mainDumpDir &&
+    fs.existsSync(path.join(projectOutDir, 'manifest.json'))
+  ) {
+    // No source here (e.g. CI): keep the committed data rather than replace
+    // it with empty stubs.
+    console.warn(
+      `[WARN] Source path not found for ${project.id}: ${projectSourcePath}. Keeping committed data.`,
+    );
+    return;
+  }
 
   if (!fs.existsSync(projectSourcePath) && !mainDumpDir) {
     console.warn(
@@ -143,26 +189,48 @@ async function ingestProject(
   const docCatalog: Omit<ParsedDoc, 'rawMarkdown'>[] = [];
   let docCount = 0;
 
-  if (fs.existsSync(docsSourceDir)) {
-    const files = fs
-      .readdirSync(docsSourceDir)
-      .filter((f) => f.endsWith('.md') && f !== 'INDEX.md');
-    for (const file of files) {
-      const filePath = path.join(docsSourceDir, file);
-      const raw = fs.readFileSync(filePath, 'utf-8');
-      const parsed = parseDoc(raw, file, project.id);
-
-      // Save individual doc
-      fs.writeFileSync(
-        path.join(docsOutDir, `${parsed.slug}.json`),
-        JSON.stringify(parsed, null, 2),
-      );
-
-      // Append to catalog without the heavy markdown body
-      const { rawMarkdown, ...summary } = parsed;
-      docCatalog.push(summary);
-      docCount++;
+  const docFiles: string[] = fs.existsSync(docsSourceDir)
+    ? fs
+        .readdirSync(docsSourceDir)
+        .filter((f) => f.endsWith('.md') && f !== 'INDEX.md')
+        .map((f) => path.join(docsSourceDir, f))
+    : [];
+  const extraDocs = project.extraDocsEnv
+    ? process.env[project.extraDocsEnv]
+    : undefined;
+  for (const extra of (extraDocs ?? '').split(path.delimiter)) {
+    if (!extra) continue;
+    const extraPath = path.resolve(ROOT_DIR, extra);
+    const name = path.basename(extraPath);
+    if (!fs.existsSync(extraPath)) {
+      console.warn(`[WARN] Extra doc not found: ${extraPath}`);
+      continue;
     }
+    // An extra doc replaces a same-named doc from docsDir.
+    const idx = docFiles.findIndex((f) => path.basename(f) === name);
+    if (idx >= 0) docFiles.splice(idx, 1);
+    docFiles.push(extraPath);
+  }
+
+  // Drop stale doc JSON so renamed or removed docs do not linger.
+  for (const stale of fs.readdirSync(docsOutDir)) {
+    if (stale.endsWith('.json')) fs.rmSync(path.join(docsOutDir, stale));
+  }
+  for (const filePath of docFiles) {
+    const file = path.basename(filePath);
+    const raw = fs.readFileSync(filePath, 'utf-8');
+    const parsed = parseDoc(raw, file, project.id, project.tierMap);
+
+    // Save individual doc
+    fs.writeFileSync(
+      path.join(docsOutDir, `${parsed.slug}.json`),
+      JSON.stringify(parsed, null, 2),
+    );
+
+    // Append to catalog without the heavy markdown body
+    const { rawMarkdown, ...summary } = parsed;
+    docCatalog.push(summary);
+    docCount++;
   }
 
   // Sort doc catalog by order
@@ -172,6 +240,25 @@ async function ingestProject(
     JSON.stringify(docCatalog, null, 2),
   );
   console.log(`✓ Parsed ${docCount} markdown documentation guides`);
+
+  // 1b. Ingest the project's own TextMate grammars
+  const grammarsOutDir = path.join(projectOutDir, 'grammars');
+  fs.rmSync(grammarsOutDir, { recursive: true, force: true });
+  for (const grammar of project.grammars ?? []) {
+    const grammarPath = path.join(projectSourcePath, grammar.file);
+    if (!fs.existsSync(grammarPath)) {
+      console.warn(`[WARN] Grammar not found: ${grammarPath}`);
+      continue;
+    }
+    // Parse to fail the ingest on a malformed grammar rather than at render.
+    const parsed = JSON.parse(fs.readFileSync(grammarPath, 'utf-8'));
+    fs.mkdirSync(grammarsOutDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(grammarsOutDir, `${grammar.lang}.tmLanguage.json`),
+      JSON.stringify(parsed, null, 2),
+    );
+    console.log(`✓ Grammar ${grammar.lang} (${parsed.scopeName})`);
+  }
 
   // 2. Ingest API Baselines
   const allSymbols: ApiSymbol[] = [];
@@ -349,6 +436,7 @@ async function ingestProject(
     projectId: project.id,
     projectName: project.name,
     version: project.version,
+    sourceRef: detectSourceRef(projectSourcePath) ?? project.sourceRef,
     updatedAt: new Date().toISOString(),
     stats: {
       docCount,

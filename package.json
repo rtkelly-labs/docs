@@ -13,6 +13,7 @@
     "ingest": "tsx scripts/ingest.ts",
     "ingest:local": "tsx scripts/ingest.ts --local",
     "ingest:main": "tsx scripts/ingest.ts --local --from-main",
+    "ingest:proofmark": "tsx scripts/sync-source.ts --project proofmark --ref origin/rtkelly13/pm-33-engine --extra origin/rtkelly13/pm-34-cli:docs/17-cli.md",
     "start": "next start -p 8121",
     "lint": "biome check .",
     "format": "biome format --write .",
@@ -36,7 +37,8 @@
     "mermaid": "^11.16.0",
     "next": "^16.2.12",
     "react": "^19.2.8",
-    "react-dom": "^19.2.8"
+    "react-dom": "^19.2.8",
+    "shiki": "^4.6.1"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.6",
