@@ -44,7 +44,7 @@ pnpm ingest --local --project <id>        # refresh one project's src/data
 
 Ingest and `tests/widgets.test.ts` reject a spec with an unknown key, slot,
 variant, line or diagram node; a step that focuses a hidden line; a block with
-no spec; and a walkthrough that differs from what the spec generates. Each
+no spec; a widget used twice on one page; and a walkthrough that differs from what the spec generates. Each
 error names the file and the JSON path. The fix for a stale walkthrough is
 `pnpm widgets sync`.
 

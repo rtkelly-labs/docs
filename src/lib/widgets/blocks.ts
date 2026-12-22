@@ -1,4 +1,4 @@
-import { Lexer } from 'marked';
+import { Lexer, Tokenizer, type Tokens } from 'marked';
 
 /**
  * Widget blocks in a Markdown page:
@@ -49,6 +49,46 @@ interface Marker {
   id?: string;
 }
 
+/** Remembers the link reference definitions, which leave no token behind. */
+class DefinitionRecorder extends Tokenizer {
+  readonly raws: string[] = [];
+
+  override def(src: string): Tokens.Def | undefined {
+    const token = super.def(src);
+    if (token) {
+      this.raws.push(token.raw);
+    }
+    return token;
+  }
+}
+
+/**
+ * Where `raw` starts, reading on from `cursor`. Definitions the lexer dropped
+ * are stepped over, so a match inside one (in a title, say) is not mistaken
+ * for the token.
+ */
+function placeToken(
+  text: string,
+  raw: string,
+  cursor: number,
+  definitions: string[],
+): number {
+  let at = cursor;
+  while (!text.startsWith(raw, at)) {
+    const skipped = Math.max(
+      0,
+      ...definitions
+        .filter((definition) => text.startsWith(definition, at))
+        .map((definition) => definition.length),
+    );
+    if (skipped === 0) {
+      return text.indexOf(raw, at);
+    }
+    at += skipped;
+  }
+  return at;
+}
+
 /**
  * Finds widget markers on the lexer's block tokens, then cuts the page's own
  * text at them. The text is never rebuilt from tokens: the lexer drops link
@@ -60,10 +100,11 @@ export function splitWidgetBlocks(
 ): PageSegment[] {
   // The lexer normalises line endings; cut the same text it read.
   const text = markdown.replace(/\r\n?/g, '\n');
-  const tokens = new Lexer({ gfm: true }).lex(text);
+  const tokenizer = new DefinitionRecorder();
+  const tokens = new Lexer({ gfm: true, tokenizer }).lex(text);
   const markers: Marker[] = [];
   tokens.reduce((cursor, token) => {
-    const start = text.indexOf(token.raw, cursor);
+    const start = placeToken(text, token.raw, cursor, tokenizer.raws);
     if (start === -1) {
       throw new WidgetBlockError(
         source,
@@ -130,6 +171,11 @@ export function splitWidgetBlocks(
   ];
 }
 
+/** Backslash-escapes what the lexer would otherwise unescape on a second read. */
+function escapeWith(value: string, special: RegExp): string {
+  return value.replace(special, '\\$&');
+}
+
 /**
  * The page's link reference definitions (`[name]: url`), one per line. Each
  * segment renders on its own, so a reference used in one segment and defined
@@ -140,7 +186,7 @@ export function referenceDefinitions(markdown: string): string {
   return Object.entries(links)
     .map(
       ([name, { href, title }]) =>
-        `[${name}]: <${href}>${title ? ` ${JSON.stringify(title)}` : ''}`,
+        `[${name}]: <${escapeWith(href, /\\/g)}>${title ? ` "${escapeWith(title, /[\\"]/g)}"` : ''}`,
     )
     .join('\n');
 }

@@ -1,4 +1,4 @@
-import { renderMarkdown } from '@/lib/markdown';
+import { HeadingIds, renderMarkdown } from '@/lib/markdown';
 import { referenceDefinitions, splitWidgetBlocks } from '@/lib/widgets/blocks';
 import type { WidgetSpec } from '@/lib/widgets/spec';
 import { WidgetPlayer } from './widgets/WidgetPlayer';
@@ -25,6 +25,7 @@ export function MarkdownContent({
 
   // Each segment renders alone; carry the page's link definitions into each.
   const definitions = referenceDefinitions(content);
+  const ids = new HeadingIds();
   return (
     <div className="prose-ladder space-y-4">
       {segments.map((segment, i) => {
@@ -40,7 +41,7 @@ export function MarkdownContent({
             key={i}
             className="space-y-4"
             dangerouslySetInnerHTML={{
-              __html: renderMarkdown(`${markdown}\n\n${definitions}\n`),
+              __html: renderMarkdown(`${markdown}\n\n${definitions}\n`, ids),
             }}
           />
         );

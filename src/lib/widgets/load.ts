@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { splitWidgetBlocks } from './blocks';
+import { splitWidgetBlocks, WidgetBlockError, widgetIds } from './blocks';
 import { framesToMarkdown } from './frames';
 import { parseWidgetSpec, type WidgetSpec } from './spec';
 
@@ -36,8 +36,18 @@ export function loadPageWidgets(
   page: string,
   docsDir: string,
 ): Record<string, WidgetSpec> {
+  const segments = splitWidgetBlocks(markdown, page);
+  const ids = widgetIds(segments);
+  const repeated = ids.find((id, i) => ids.indexOf(id) !== i);
+  if (repeated !== undefined) {
+    // Both players would share one URL parameter and one DOM id.
+    throw new WidgetBlockError(
+      page,
+      `widget ${JSON.stringify(repeated)} is used twice; use each widget once per page`,
+    );
+  }
   return Object.fromEntries(
-    splitWidgetBlocks(markdown, page).flatMap((segment) => {
+    segments.flatMap((segment) => {
       if (segment.kind !== 'widget') {
         return [];
       }

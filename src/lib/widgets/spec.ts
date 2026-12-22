@@ -188,6 +188,14 @@ class Reader {
       : this.fail(path, `expected a string, found ${describe(value)}`);
   }
 
+  /** A string used as a name: an empty one could not be referred to or shown. */
+  name(value: Json, path: string): string | undefined {
+    const text = this.string(value, path);
+    return text === ''
+      ? this.fail(path, 'expected a name, found an empty string')
+      : text;
+  }
+
   nonEmptyArray(value: Json, path: string): Json[] | undefined {
     if (!Array.isArray(value)) {
       return this.fail(path, `expected an array, found ${describe(value)}`);
@@ -228,7 +236,7 @@ function readPart(r: Reader, value: Json, path: string): Part | undefined {
   }
   if (isRecord(value) && 'variants' in value) {
     const o = r.object(value, path, ['slot', 'variants']);
-    const slot = o && r.string(o.slot, `${path}.slot`);
+    const slot = o && r.name(o.slot, `${path}.slot`);
     const variants = o && r.stringMap(o.variants, `${path}.variants`);
     if (variants && Object.keys(variants).length < 2) {
       r.fail(`${path}.variants`, 'expected at least two variants');
@@ -236,7 +244,7 @@ function readPart(r: Reader, value: Json, path: string): Part | undefined {
     return slot && variants ? { slot, variants } : undefined;
   }
   const o = r.object(value, path, ['slot', 'optional']);
-  const slot = o && r.string(o.slot, `${path}.slot`);
+  const slot = o && r.name(o.slot, `${path}.slot`);
   const optional = o && r.string(o.optional, `${path}.optional`);
   return slot && optional !== undefined ? { slot, optional } : undefined;
 }
@@ -246,7 +254,7 @@ function readLine(r: Reader, value: Json, path: string): CodeLine | undefined {
   if (!o) {
     return undefined;
   }
-  const id = r.string(o.id, `${path}.id`);
+  const id = r.name(o.id, `${path}.id`);
   if (o.optional !== undefined && typeof o.optional !== 'boolean') {
     r.fail(
       `${path}.optional`,
@@ -280,8 +288,8 @@ function readDiagram(
   const nodes = (r.nonEmptyArray(o.nodes, `${path}.nodes`) ?? []).map(
     (n, i) => {
       const no = r.object(n, `${path}.nodes[${i}]`, ['id', 'label']);
-      const id = no && r.string(no.id, `${path}.nodes[${i}].id`);
-      const label = no && r.string(no.label, `${path}.nodes[${i}].label`);
+      const id = no && r.name(no.id, `${path}.nodes[${i}].id`);
+      const label = no && r.name(no.label, `${path}.nodes[${i}].label`);
       return id && label ? { id, label } : undefined;
     },
   );
@@ -347,6 +355,9 @@ function readStep(
 /** Cross-reference checks that need the whole spec: slots, variants, nodes, focus. */
 function checkReferences(r: Reader, spec: WidgetSpec): void {
   const lineIds = spec.code.map((l) => l.id);
+  const optionalLines = new Set(
+    spec.code.filter((l) => l.optional).map((l) => l.id),
+  );
   lineIds
     .filter((id, i) => lineIds.indexOf(id) !== i)
     .forEach((id) => {
@@ -384,7 +395,7 @@ function checkReferences(r: Reader, spec: WidgetSpec): void {
   };
   checkAssignments(spec.base, '$.base');
   [...slots.keys()]
-    .filter((name) => !(name in spec.base))
+    .filter((name) => !Object.hasOwn(spec.base, name))
     .forEach((name) => {
       r.fail(`$.base.${name}`, 'every slot needs a starting variant in base');
     });
@@ -405,7 +416,7 @@ function checkReferences(r: Reader, spec: WidgetSpec): void {
   if (spec.diagram) {
     checkStatuses(spec.diagram.base, '$.diagram.base');
     nodeIds
-      .filter((id) => !(id in spec.diagram!.base))
+      .filter((id) => !Object.hasOwn(spec.diagram!.base, id))
       .forEach((id) => {
         r.fail(`$.diagram.base.${id}`, 'every node needs a starting status');
       });
@@ -429,7 +440,7 @@ function checkReferences(r: Reader, spec: WidgetSpec): void {
           `${path}.focus[${j}]`,
           `unknown line; expected one of ${lineIds.join(', ')}`,
         );
-      } else if (slotStates[i + 1][id] === HIDDEN) {
+      } else if (optionalLines.has(id) && slotStates[i + 1][id] === HIDDEN) {
         r.fail(
           `${path}.focus[${j}]`,
           `line ${JSON.stringify(id)} is hidden at this step`,

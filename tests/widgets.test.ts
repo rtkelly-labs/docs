@@ -1,8 +1,9 @@
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseDoc } from '../src/lib/ingest/parseDocs.js';
-import { renderMarkdown } from '../src/lib/markdown.js';
+import { HeadingIds, renderMarkdown } from '../src/lib/markdown.js';
 import {
   referenceDefinitions,
   rewriteFallbacks,
@@ -187,6 +188,54 @@ describe('parseWidgetSpec', () => {
     ]);
   });
 
+  it('names the empty line id, slot or node label instead of dropping it', () => {
+    const spec = fixtureJson();
+    spec.code[0].id = '';
+    spec.code[1].parts[1].slot = '';
+    spec.diagram.nodes[0].label = '';
+
+    expect(issuesOf(spec).map((i) => i.path)).toEqual([
+      '$.code[0].id',
+      '$.code[1].parts[1].slot',
+      '$.diagram.nodes[0].label',
+    ]);
+  });
+
+  it('does not take an inherited property for a starting value', () => {
+    const spec = fixtureJson();
+    spec.code[0].parts = [
+      { slot: 'toString', variants: { a: 'one', b: 'two' } },
+    ];
+    spec.diagram.nodes[0].id = 'valueOf';
+    delete spec.diagram.base.validate;
+    delete spec.steps[0].diagram;
+    delete spec.steps[1].diagram.validate;
+
+    expect(issuesOf(spec).map((i) => i.path)).toEqual([
+      '$.base.toString',
+      '$.diagram.base.valueOf',
+    ]);
+
+    spec.base.toString = 'a';
+    spec.diagram.base.valueOf = 'idle';
+    expect(frameCode(resolveFrames(parseWidgetSpec(spec, 's'))[0])).toMatch(
+      /^one\n/,
+    );
+  });
+
+  it('lets a step focus a shown line that shares its name with a hidden slot', () => {
+    const spec = fixtureJson();
+    spec.code[0].parts = [
+      'var order = x;',
+      { slot: 'validate', optional: ' // checked' },
+    ];
+    spec.base.validate = 'hidden';
+
+    const [first] = resolveFrames(parseWidgetSpec(spec, 'spec.json'));
+
+    expect(first.lines.find((l) => l.id === 'validate')?.focused).toBe(true);
+  });
+
   it('requires the id to match the file name', () => {
     expect(issuesOf(fixtureJson(), 'other-id')).toEqual([
       {
@@ -284,6 +333,31 @@ describe('splitWidgetBlocks', () => {
     );
   });
 
+  it('steps over a definition whose title looks like a marker', () => {
+    const text = [
+      '[r]: /url "title',
+      '<!-- widget: w -->',
+      'end"',
+      '',
+      '<!-- widget: w -->',
+      'old',
+      '',
+      '<!-- /widget -->',
+      '',
+    ].join('\n');
+
+    expect(rewriteFallbacks(text, 'page.md', () => 'new')).toBe(
+      text.replace('<!-- widget: w -->\nold', '<!-- widget: w -->\n\nnew'),
+    );
+  });
+
+  it('writes definitions that read back unchanged', () => {
+    const page = '[x]: /a\\\\* "say \\"hi\\""\n';
+    const link = (markdown: string) => renderMarkdown(`[x]\n\n${markdown}`);
+
+    expect(link(referenceDefinitions(page))).toBe(link(page));
+  });
+
   it('returns a page with no widgets untouched, line endings included', () => {
     const crlf = '# Title\r\n\r\nBody.\r\n';
 
@@ -345,6 +419,69 @@ describe('rendered headings', () => {
   });
 });
 
+describe('repeated and linked headings', () => {
+  const page = [
+    '# Setup',
+    '',
+    '## Setup',
+    '',
+    '```bash',
+    '## not a heading',
+    '```',
+    '',
+    '## [API](./api/LEDGER.md) changes',
+    '',
+    '> ## Setup',
+    '',
+    '### Setup',
+    '',
+  ].join('\n');
+
+  it('get one id each, the same in the page and its table of contents', () => {
+    const doc = parseDoc(page, 'page.md', 'p');
+    const ids = [
+      ...renderMarkdown(doc.rawMarkdown).matchAll(/<h\d id="([^"]*)"/g),
+    ].map((m) => m[1]);
+
+    expect(ids).toEqual([
+      'setup',
+      'setup-1',
+      'api-changes',
+      'setup-2',
+      'setup-3',
+    ]);
+    expect(doc.headings).toEqual([
+      { id: 'setup-1', text: 'Setup', level: 2 },
+      { id: 'api-changes', text: 'API changes', level: 2 },
+      { id: 'setup-3', text: 'Setup', level: 3 },
+    ]);
+  });
+
+  it('stay unique when a page is rendered in parts', () => {
+    const ids = new HeadingIds();
+
+    expect(renderMarkdown('## Setup', ids)).toContain('id="setup"');
+    expect(renderMarkdown('## Setup', ids)).toContain('id="setup-1"');
+  });
+});
+
+describe('pnpm widgets', () => {
+  it.each([
+    ['sync', '--project'],
+    ['sync', '--project', 'nope'],
+  ])('stops at a missing or unknown project: %s %s %s', (...args) => {
+    const run = spawnSync(
+      process.execPath,
+      ['--import', 'tsx', 'scripts/widgets.ts', ...args],
+      { cwd: path.join(__dirname, '..'), encoding: 'utf8' },
+    );
+
+    expect(run.status).toBe(1);
+    expect(run.stderr).toMatch(/project/);
+    expect(run.stdout).toBe('');
+  });
+});
+
 describe('loadPageWidgets', () => {
   const dir = path.join(__dirname, 'fixtures');
   const page = (fallback: string) =>
@@ -364,6 +501,14 @@ describe('loadPageWidgets', () => {
     expect(() =>
       loadPageWidgets(page('edited by hand'), 'page.md', dir),
     ).toThrow(StaleFallbackError);
+  });
+
+  it('refuses the same widget twice on a page', () => {
+    const once = page(framesToMarkdown(fixture()));
+
+    expect(() => loadPageWidgets(`${once}\n${once}`, 'page.md', dir)).toThrow(
+      /"railway-vs-validation" is used twice/,
+    );
   });
 
   it('refuses a widget with no spec file', () => {

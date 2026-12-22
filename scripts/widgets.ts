@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { PROJECTS } from '../src/config/projects.js';
 import { rewriteFallbacks } from '../src/lib/widgets/blocks.js';
 import { framesToMarkdown } from '../src/lib/widgets/frames.js';
@@ -20,8 +21,10 @@ const ROOT_DIR = path.resolve(
 );
 
 function docsDirs(projectId: string | undefined): string[] {
-  const projects = PROJECTS.filter((p) => !projectId || p.id === projectId);
-  if (projectId && projects.length === 0) {
+  const projects = PROJECTS.filter(
+    (p) => projectId === undefined || p.id === projectId,
+  );
+  if (projects.length === 0) {
     throw new Error(
       `unknown project ${JSON.stringify(projectId)}; expected one of ${PROJECTS.map((p) => p.id).join(', ')}`,
     );
@@ -64,15 +67,13 @@ function steps(dirs: string[], id: string): void {
 }
 
 function main(): void {
-  const args = process.argv.slice(2);
-  const projectFlag = args.indexOf('--project');
-  const projectId = projectFlag === -1 ? undefined : args[projectFlag + 1];
-  const positional = args.filter(
-    (_, i) =>
-      projectFlag === -1 || (i !== projectFlag && i !== projectFlag + 1),
-  );
-  const [command, id] = positional;
-  const dirs = docsDirs(projectId);
+  // Strict: a `--project` with no value fails here, before any file is touched.
+  const { values, positionals } = parseArgs({
+    options: { project: { type: 'string' } },
+    allowPositionals: true,
+  });
+  const [command, id] = positionals;
+  const dirs = docsDirs(values.project);
 
   if (command === 'sync') {
     sync(dirs);

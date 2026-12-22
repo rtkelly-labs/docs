@@ -1,9 +1,4 @@
-export interface HeadingItem {
-  id: string;
-  text: string;
-  level: number;
-}
-
+import { collectHeadings, type HeadingItem } from '../markdown';
 import type { WidgetSpec } from '../widgets/spec';
 
 export interface ParsedDoc {
@@ -23,22 +18,6 @@ export interface ParsedDoc {
   widgets?: Record<string, WidgetSpec>;
 }
 
-/** Heading text as the table of contents shows it. */
-export function headingText(raw: string): string {
-  return raw.replace(/[#*_`[\]]/g, '').trim();
-}
-
-/**
- * The anchor id for a heading. The table of contents links to it and the
- * renderer stamps it on the heading, so both must come from here.
- */
-export function headingId(raw: string): string {
-  return headingText(raw)
-    .toLowerCase()
-    .replace(/[^\w\s-]/g, '')
-    .replace(/\s+/g, '-');
-}
-
 export function parseDoc(
   content: string,
   fileName: string,
@@ -52,22 +31,11 @@ export function parseDoc(
   const lines = content.split(/\r?\n/);
 
   let title = baseSlug;
-  const headings: HeadingItem[] = [];
 
   for (const line of lines) {
     const h1Match = line.match(/^#\s+(.+)$/);
     if (h1Match && title === baseSlug) {
       title = h1Match[1].trim();
-    }
-
-    const headingMatch = line.match(/^(#{2,3})\s+(.+)$/);
-    if (headingMatch) {
-      const level = headingMatch[1].length;
-      headings.push({
-        id: headingId(headingMatch[2]),
-        text: headingText(headingMatch[2]),
-        level,
-      });
     }
   }
 
@@ -115,7 +83,7 @@ export function parseDoc(
     title,
     category,
     order,
-    headings,
+    headings: collectHeadings(normalizedMarkdown),
     rawMarkdown: normalizedMarkdown,
     readingMinutes,
   };
