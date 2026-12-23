@@ -23,7 +23,8 @@ export function MarkdownContent({
     );
   }
 
-  // Each segment renders alone; carry the page's link definitions into each.
+  // Each segment renders alone; give each the page's link definitions, first
+  // because the first definition of a name wins.
   const definitions = referenceDefinitions(content);
   const ids = new HeadingIds();
   return (
@@ -41,7 +42,7 @@ export function MarkdownContent({
             key={i}
             className="space-y-4"
             dangerouslySetInnerHTML={{
-              __html: renderMarkdown(`${markdown}\n\n${definitions}\n`, ids),
+              __html: renderMarkdown(`${definitions}\n\n${markdown}`, ids),
             }}
           />
         );

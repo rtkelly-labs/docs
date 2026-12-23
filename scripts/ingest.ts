@@ -152,10 +152,7 @@ async function ingestProject(
       const filePath = path.join(docsSourceDir, file);
       const raw = fs.readFileSync(filePath, 'utf-8');
       const widgets = loadPageWidgets(raw, filePath, docsSourceDir);
-      const parsed: ParsedDoc = {
-        ...parseDoc(raw, file, project.id),
-        ...(Object.keys(widgets).length > 0 ? { widgets } : {}),
-      };
+      const parsed = parseDoc(raw, file, project.id, undefined, widgets);
 
       // Save individual doc
       fs.writeFileSync(

@@ -1,7 +1,18 @@
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { MarkdownContent } from '../src/components/MarkdownContent.js';
 import { parseDoc } from '../src/lib/ingest/parseDocs.js';
 import { HeadingIds, renderMarkdown } from '../src/lib/markdown.js';
 import {
@@ -519,5 +530,66 @@ describe('loadPageWidgets', () => {
         dir,
       ),
     ).toThrow(/no spec for widget "missing"/);
+  });
+
+  it('names the file when a spec is not valid JSON', () => {
+    const docs = mkdtempSync(path.join(tmpdir(), 'widgets-'));
+    try {
+      mkdirSync(path.join(docs, 'widgets'));
+      writeFileSync(path.join(docs, 'widgets', 'broken.json'), '{"id": }');
+
+      expect(() =>
+        loadPageWidgets(
+          '<!-- widget: broken -->\n\nx\n\n<!-- /widget -->\n',
+          'page.md',
+          docs,
+        ),
+      ).toThrow(/broken\.json: /);
+    } finally {
+      rmSync(docs, { recursive: true });
+    }
+  });
+
+  it('accepts the walkthrough it generates from CRLF code', () => {
+    const spec = fixture();
+    const crlf: WidgetSpec = {
+      ...spec,
+      code: spec.code.map((line, i) =>
+        i === 0 ? { ...line, parts: ['a\r\nb', ...line.parts] } : line,
+      ),
+    };
+    const generated = framesToMarkdown(crlf);
+    const [, widget] = splitWidgetBlocks(page(generated), 'page.md');
+
+    expect(generated).toContain('a\nb');
+    expect(widget).toMatchObject({ kind: 'widget', fallback: generated });
+  });
+});
+
+describe('a page with a player', () => {
+  const open = '<!-- widget: railway-vs-validation -->';
+  const close = '<!-- /widget -->';
+  const render = (content: string, widgets?: Record<string, WidgetSpec>) =>
+    renderToStaticMarkup(createElement(MarkdownContent, { content, widgets }));
+
+  it("leaves the hidden walkthrough's headings out of the table of contents", () => {
+    const page = `Intro.\n\n${open}\n\n## Setup\n\n${close}\n\n## Setup\n`;
+    const widgets = { 'railway-vs-validation': fixture() };
+    const played = parseDoc(page, 'page.md', 'p', undefined, widgets);
+    const written = parseDoc(page, 'page.md', 'p');
+
+    expect(played.headings.map((h) => h.id)).toEqual(['setup']);
+    expect(render(page, widgets)).toContain('<h2 id="setup">');
+    expect(written.headings.map((h) => h.id)).toEqual(['setup', 'setup-1']);
+    expect(render(page)).toContain('<h2 id="setup-1">');
+  });
+
+  it('resolves a link defined twice to the first definition, as one page would', () => {
+    const html = render(
+      `[x]: /first\n\n${open}\n\nsteps\n\n${close}\n\n[x]: /second\n\nSee [x].\n`,
+    );
+
+    expect(html).toContain('href="/first"');
+    expect(html).not.toContain('/second');
   });
 });

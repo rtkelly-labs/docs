@@ -110,6 +110,7 @@ function longestBacktickRun(text: string): number {
  * The plain-Markdown walkthrough of a spec: every step, its code, and the
  * diagram as words. It is what GitHub and agents read in place of the widget,
  * and the portal's ingest refuses a page whose fallback block differs from it.
+ * Line endings are LF, as in the page the splitter reads back.
  */
 export function framesToMarkdown(spec: WidgetSpec): string {
   const frames = resolveFrames(spec);
@@ -131,5 +132,5 @@ export function framesToMarkdown(spec: WidgetSpec): string {
       ...diagram,
     ].join('\n');
   });
-  return [`**${spec.title}**`, ...body].join('\n\n');
+  return [`**${spec.title}**`, ...body].join('\n\n').replace(/\r\n?/g, '\n');
 }

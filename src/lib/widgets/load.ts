@@ -18,12 +18,23 @@ export function widgetSpecPath(docsDir: string, id: string): string {
   return path.join(docsDir, 'widgets', `${id}.json`);
 }
 
+function readJson(file: string): unknown {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (error) {
+    throw new Error(
+      `${file}: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
+  }
+}
+
 export function readWidgetSpec(docsDir: string, id: string): WidgetSpec {
   const file = widgetSpecPath(docsDir, id);
   if (!fs.existsSync(file)) {
     throw new Error(`${file}: no spec for widget ${JSON.stringify(id)}`);
   }
-  return parseWidgetSpec(JSON.parse(fs.readFileSync(file, 'utf8')), file, id);
+  return parseWidgetSpec(readJson(file), file, id);
 }
 
 /**

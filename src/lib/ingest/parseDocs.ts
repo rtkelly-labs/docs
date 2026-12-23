@@ -14,7 +14,7 @@ export interface ParsedDoc {
   headings: HeadingItem[];
   rawMarkdown: string;
   readingMinutes: number;
-  /** Specs for the page's widget blocks, keyed by id. Filled in by ingest. */
+  /** Specs for the page's widget blocks, keyed by id. */
   widgets?: Record<string, WidgetSpec>;
 }
 
@@ -26,6 +26,7 @@ export function parseDoc(
     string,
     'Guides' | 'Reference' | 'Internals & Engineering Spikes'
   >,
+  widgets: Record<string, WidgetSpec> = {},
 ): ParsedDoc {
   const baseSlug = fileName.replace(/\.md$/, '');
   const lines = content.split(/\r?\n/);
@@ -83,8 +84,12 @@ export function parseDoc(
     title,
     category,
     order,
-    headings: collectHeadings(normalizedMarkdown),
+    headings: collectHeadings(
+      normalizedMarkdown,
+      new Set(Object.keys(widgets)),
+    ),
     rawMarkdown: normalizedMarkdown,
     readingMinutes,
+    ...(Object.keys(widgets).length > 0 ? { widgets } : {}),
   };
 }

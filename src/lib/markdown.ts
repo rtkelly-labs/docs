@@ -1,4 +1,5 @@
 import { Lexer, Marked } from 'marked';
+import { splitWidgetBlocks } from './widgets/blocks';
 
 export interface HeadingItem {
   id: string;
@@ -54,11 +55,25 @@ function withCallouts(content: string): string {
 
 /**
  * The page's level 2 and 3 headings, for the table of contents. It reads the
- * same tokens in the same order as `renderMarkdown`, so the ids match.
+ * same parts in the same order as `MarkdownContent`, so the ids match. A widget
+ * in `players` renders as a player, so the headings in its walkthrough aren't on
+ * the page.
  */
-export function collectHeadings(content: string): HeadingItem[] {
+export function collectHeadings(
+  content: string,
+  players: ReadonlySet<string> = new Set(),
+): HeadingItem[] {
   const ids = new HeadingIds();
-  const tokens = new Lexer(OPTIONS).lex(withCallouts(content));
+  return splitWidgetBlocks(content, 'page').flatMap((segment) => {
+    if (segment.kind === 'markdown') {
+      return headingsIn(segment.markdown, ids);
+    }
+    return players.has(segment.id) ? [] : headingsIn(segment.fallback, ids);
+  });
+}
+
+function headingsIn(markdown: string, ids: HeadingIds): HeadingItem[] {
+  const tokens = new Lexer(OPTIONS).lex(withCallouts(markdown));
   const topLevel = new Set(tokens);
   const headings: HeadingItem[] = [];
   new Marked().walkTokens(tokens, (token) => {
