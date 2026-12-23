@@ -592,4 +592,19 @@ describe('a page with a player', () => {
     expect(html).toContain('href="/first"');
     expect(html).not.toContain('/second');
   });
+
+  it('labels a heading in the table of contents as the reader sees it', () => {
+    const doc = parseDoc(
+      `## See [the *guide*][g] and \`a_b\` [x]\n\n${open}\n\nsteps\n\n${close}\n\n[g]: /guide\n`,
+      'page.md',
+      'p',
+    );
+
+    expect(doc.headings.map((h) => h.text)).toEqual([
+      'See the guide and a_b [x]',
+    ]);
+    expect(render(doc.rawMarkdown)).toContain(
+      `<h2 id="${doc.headings[0].id}">`,
+    );
+  });
 });

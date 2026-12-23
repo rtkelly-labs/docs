@@ -1,5 +1,5 @@
-import { Lexer, Marked } from 'marked';
-import { splitWidgetBlocks } from './widgets/blocks';
+import { Lexer, Marked, type Token } from 'marked';
+import { referenceDefinitions, splitWidgetBlocks } from './widgets/blocks';
 
 export interface HeadingItem {
   id: string;
@@ -7,12 +7,31 @@ export interface HeadingItem {
   level: number;
 }
 
-/** Heading text as the table of contents shows it: a link keeps only its label. */
+/** Heading source without its Markdown marks, for the anchor id. */
 function headingText(raw: string): string {
   return raw
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/[#*_`[\]]/g, '')
     .trim();
+}
+
+/** Heading text as the reader sees it, from its parsed tokens: a link keeps only its label. */
+function plainText(tokens: Token[]): string {
+  return tokens
+    .map((token) => {
+      if (token.type === 'html') {
+        return '';
+      }
+      if (token.type === 'br') {
+        return ' ';
+      }
+      return 'tokens' in token && token.tokens
+        ? plainText(token.tokens)
+        : 'text' in token
+          ? token.text
+          : token.raw;
+    })
+    .join('');
 }
 
 /**
@@ -64,11 +83,14 @@ export function collectHeadings(
   players: ReadonlySet<string> = new Set(),
 ): HeadingItem[] {
   const ids = new HeadingIds();
+  const definitions = referenceDefinitions(content);
   return splitWidgetBlocks(content, 'page').flatMap((segment) => {
-    if (segment.kind === 'markdown') {
-      return headingsIn(segment.markdown, ids);
+    if (segment.kind === 'widget' && players.has(segment.id)) {
+      return [];
     }
-    return players.has(segment.id) ? [] : headingsIn(segment.fallback, ids);
+    const markdown =
+      segment.kind === 'widget' ? segment.fallback : segment.markdown;
+    return headingsIn(`${definitions}\n\n${markdown}`, ids);
   });
 }
 
@@ -82,7 +104,11 @@ function headingsIn(markdown: string, ids: HeadingIds): HeadingItem[] {
     }
     const id = ids.next(token.text);
     if (topLevel.has(token) && (token.depth === 2 || token.depth === 3)) {
-      headings.push({ id, text: headingText(token.text), level: token.depth });
+      headings.push({
+        id,
+        text: plainText(token.tokens ?? []).trim(),
+        level: token.depth,
+      });
     }
   });
   return headings;
