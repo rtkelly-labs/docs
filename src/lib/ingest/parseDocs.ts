@@ -1,8 +1,5 @@
-export interface HeadingItem {
-  id: string;
-  text: string;
-  level: number;
-}
+import { collectHeadings, type HeadingItem } from '../markdown';
+import type { WidgetSpec } from '../widgets/spec';
 
 export interface ParsedDoc {
   slug: string;
@@ -17,13 +14,8 @@ export interface ParsedDoc {
   headings: HeadingItem[];
   rawMarkdown: string;
   readingMinutes: number;
-}
-
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^\w\s-]/g, '')
-    .replace(/\s+/g, '-');
+  /** Specs for the page's widget blocks, keyed by id. */
+  widgets?: Record<string, WidgetSpec>;
 }
 
 export function parseDoc(
@@ -34,25 +26,17 @@ export function parseDoc(
     string,
     'Guides' | 'Reference' | 'Internals & Engineering Spikes'
   >,
+  widgets: Record<string, WidgetSpec> = {},
 ): ParsedDoc {
   const baseSlug = fileName.replace(/\.md$/, '');
   const lines = content.split(/\r?\n/);
 
   let title = baseSlug;
-  const headings: HeadingItem[] = [];
 
   for (const line of lines) {
     const h1Match = line.match(/^#\s+(.+)$/);
     if (h1Match && title === baseSlug) {
       title = h1Match[1].trim();
-    }
-
-    const headingMatch = line.match(/^(#{2,3})\s+(.+)$/);
-    if (headingMatch) {
-      const level = headingMatch[1].length;
-      const text = headingMatch[2].replace(/[#*_`[\]]/g, '').trim();
-      const id = slugify(text);
-      headings.push({ id, text, level });
     }
   }
 
@@ -100,8 +84,12 @@ export function parseDoc(
     title,
     category,
     order,
-    headings,
+    headings: collectHeadings(
+      normalizedMarkdown,
+      new Set(Object.keys(widgets)),
+    ),
     rawMarkdown: normalizedMarkdown,
     readingMinutes,
+    ...(Object.keys(widgets).length > 0 ? { widgets } : {}),
   };
 }
