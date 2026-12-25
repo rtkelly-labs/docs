@@ -10,6 +10,12 @@
 @import "@rtkelly13/design-system/prose.css";
 @import "@rtkelly13/design-system/styles.css";
 
+/* The design system measures this after load; starting from the real height
+   keeps the page from shifting under a link to a section. */
+:root {
+  --docs-header-height: 58px;
+}
+
 :root {
   --font-inter: "Inter Variable", Inter, sans-serif;
   --font-space-grotesk: "Space Grotesk Variable", "Space Grotesk", sans-serif;

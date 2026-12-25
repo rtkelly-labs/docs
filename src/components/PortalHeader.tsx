@@ -85,9 +85,14 @@ export function PortalHeader({
       ]
     : [
         {
-          label: 'ALL PARQUET PROJECTS',
+          label: 'CITY',
           href: '/',
           active: pathname === '/',
+        },
+        {
+          label: 'ALL PROJECTS',
+          href: '/#projects',
+          active: false,
         },
         {
           label: '.NET ECOSYSTEM',
@@ -109,7 +114,7 @@ export function PortalHeader({
 
   return (
     <DocsHeader
-      title="PARQUET // DOCS"
+      title={currentProject ? 'PARQUET // DOCS' : 'DOCS.RYANKELLY.DEV'}
       titleHref="/"
       nav={navItems}
       sidebarOpen={sidebarOpen}
@@ -123,7 +128,9 @@ export function PortalHeader({
         )}
 
         {/* Project Switcher Select */}
-        <div className="relative flex items-center">
+        <div
+          className={`relative items-center ${currentProject ? 'flex' : 'hidden sm:flex'}`}
+        >
           <Layers
             size={14}
             className="text-[var(--ds-text-muted)] mr-1 hidden sm:inline"
@@ -138,7 +145,7 @@ export function PortalHeader({
                 router.push('/');
               }
             }}
-            className="bg-[var(--ds-surface-subtle)] text-[var(--ds-text-primary)] border border-[var(--ds-border-default)] px-2 py-1 text-xs font-mono rounded-none focus:outline-none focus:border-[var(--ds-border-strong)] cursor-pointer"
+            className="bg-[var(--ds-surface-subtle)] text-[var(--ds-text-primary)] border border-[var(--ds-border-default)] px-2 py-1 w-full max-w-[8.5rem] sm:max-w-[16rem] text-xs font-mono rounded-none focus:outline-none focus:border-[var(--ds-border-strong)] cursor-pointer"
             aria-label="Switch Parquet project"
           >
             <option value="">[ SELECT PROJECT ]</option>

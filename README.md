@@ -1,8 +1,6 @@
 # docs.ryankelly.dev // Parquet Documentation Portal
 
-> Dedicated multi-project documentation hub, architectural call graphs, and interactive generated API reference catalogs for **Apache Parquet** across the **.NET** and **JavaScript / TypeScript** ecosystems.
-
-Powered by **Next.js (App Router)**, **`@rtkelly13/design-system`**, and automated data extraction pipelines.
+Dedicated multi-project documentation hub, architectural call graphs, and interactive generated API reference catalogs for **Apache Parquet** across the **.NET** and **JavaScript / TypeScript** ecosystems. Powered by **Next.js (App Router)**, **`@rtkelly13/design-system`**, and automated data extraction pipelines.
 
 ---
 
@@ -59,6 +57,19 @@ Each upstream repository acts as a **pure data producer**, maintaining its docum
 
 ### 02 // JavaScript & TypeScript Ecosystem (`javascript`)
 - **[Parquet.JS & Web Tools](./content/parquet-js)** (`TypeScript / WASM`): Client-side and edge Parquet inspection, Apache Arrow JS conversion, DuckDB-Wasm virtual tables over HTTP byte-range requests, and TypeScript schema codegen.
+
+---
+
+## 🏙️ The Homepage
+
+The homepage is a point-and-click city built with [Phaser](https://phaser.io). Each public project is a workshop with someone to talk to, and six principles from the projects' own vision docs are there to be found. It follows the system theme: a rainy neon night in dark mode, a bright planted day in light mode. A plain list of every project sits below it.
+
+- **Projects and how they connect:** [`src/config/estate.ts`](./src/config/estate.ts)
+- **Dialogue, items and principles:** [`src/city/story.ts`](./src/city/story.ts)
+- **Where everyone stands:** [`src/city/world.ts`](./src/city/world.ts)
+- **The art, drawn in code:** [`src/city/paint`](./src/city/paint)
+
+To add a project, add it to `estate.ts`, then give it a conversation and a place. The tests fail until it has both, and until the story can still be finished.
 
 ---
 
